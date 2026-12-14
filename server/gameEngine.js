@@ -16,10 +16,12 @@ export function createInitialRoom(code, hostSocketId, hostNickname) {
     ],
     properties: {}, // tileId -> { ownerId, houses: 0..5 }
     currentTurnIndex: 0,
-    turnPhase: 'roll', // 'roll' | 'action' | 'done'
+    turnPhase: 'roll', // 'roll' | 'draw_card' | 'action' | 'done'
     lastDice: [1, 1],
     doublesCount: 0,
     pendingTileId: null,
+    pendingCardType: null, // 'chance' | 'chest' | null
+    lastDrawnCard: null, // { id, type, playerNickname, text }
     winnerId: null,
     logs: [`🏠 Otaq yaradıldı (${code}). Oyunçular gözlənilir...`],
     chat: [],
@@ -146,38 +148,10 @@ function handleTileLanding(room, player, diceSum) {
   }
 
   if (tile.type === 'chance' || tile.type === 'chest') {
-    const deck = tile.type === 'chance' ? CHANCE_CARDS : CHEST_CARDS;
-    const card = deck[Math.floor(Math.random() * deck.length)];
+    room.pendingCardType = tile.type;
+    room.turnPhase = 'draw_card';
     const label = tile.type === 'chance' ? '❓ Şans' : '🎁 İcma Sandığı';
-    addLog(room, `${label} (${player.nickname}): ${card.text}`);
-
-    if (card.action === 'money') {
-      if (card.amount >= 0) {
-        player.money += card.amount;
-      } else {
-        transferMoney(room, player, null, Math.abs(card.amount));
-      }
-      room.turnPhase = 'done';
-    } else if (card.action === 'jail') {
-      sendToJail(room, player);
-    } else if (card.action === 'collect_all') {
-      for (const other of room.players) {
-        if (other.id !== player.id && !other.bankrupt) {
-          transferMoney(room, other, player, card.amount);
-        }
-      }
-      room.turnPhase = 'done';
-    } else if (card.action === 'move') {
-      if (card.target < player.position || card.target === 0) {
-        player.money += 200;
-        addLog(room, `💰 ${player.nickname} BAŞLA-dan keçdi: +200 ₼`);
-      }
-      player.position = card.target;
-      handleTileLanding(room, player, diceSum);
-    } else if (card.action === 'move_rel') {
-      player.position = (player.position + card.delta + 40) % 40;
-      handleTileLanding(room, player, diceSum);
-    }
+    addLog(room, `${label} — ${player.nickname} kartı açmaq üçün hazırdır!`);
     return;
   }
 
@@ -268,6 +242,64 @@ export function performRollDice(room, playerId) {
   return { ok: true };
 }
 
+export function performDrawCard(room, playerId) {
+  if (room.status !== 'playing') return { error: 'Oyun aktiv deyil.' };
+  const player = getCurrentPlayer(room);
+  if (!player || player.id !== playerId) return { error: 'Sənin növbən deyil.' };
+  if (room.turnPhase !== 'draw_card' || !room.pendingCardType) {
+    return { error: 'Açılacaq kart yoxdur.' };
+  }
+
+  const cardType = room.pendingCardType;
+  const deck = cardType === 'chance' ? CHANCE_CARDS : CHEST_CARDS;
+  const card = deck[Math.floor(Math.random() * deck.length)];
+  const label = cardType === 'chance' ? '❓ Şans' : '🎁 İcma Sandığı';
+
+  room.pendingCardType = null;
+  room.lastDrawnCard = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    type: cardType,
+    playerNickname: player.nickname,
+    text: card.text,
+  };
+
+  addLog(room, `${label} (${player.nickname}): ${card.text}`);
+
+  const diceSum = (room.lastDice?.[0] || 1) + (room.lastDice?.[1] || 1);
+
+  if (card.action === 'money') {
+    if (card.amount >= 0) {
+      player.money += card.amount;
+    } else {
+      transferMoney(room, player, null, Math.abs(card.amount));
+    }
+    room.turnPhase = 'done';
+  } else if (card.action === 'jail') {
+    sendToJail(room, player);
+  } else if (card.action === 'collect_all') {
+    for (const other of room.players) {
+      if (other.id !== player.id && !other.bankrupt) {
+        transferMoney(room, other, player, card.amount);
+      }
+    }
+    room.turnPhase = 'done';
+  } else if (card.action === 'move') {
+    if (card.target < player.position || card.target === 0) {
+      player.money += 200;
+      addLog(room, `💰 ${player.nickname} BAŞLA-dan keçdi: +200 ₼`);
+    }
+    player.position = card.target;
+    handleTileLanding(room, player, diceSum);
+  } else if (card.action === 'move_rel') {
+    player.position = (player.position + card.delta + 40) % 40;
+    handleTileLanding(room, player, diceSum);
+  } else {
+    room.turnPhase = 'done';
+  }
+
+  return { ok: true };
+}
+
 export function performPayJail(room, playerId) {
   if (room.status !== 'playing') return { error: 'Oyun aktiv deyil.' };
   const player = getCurrentPlayer(room);
@@ -334,6 +366,7 @@ export function performEndTurn(room, playerId) {
   const player = getCurrentPlayer(room);
   if (!player || player.id !== playerId) return { error: 'Sənin növbən deyil.' };
   if (room.turnPhase === 'roll') return { error: 'Əvvəlcə zər atmalısan.' };
+  if (room.turnPhase === 'draw_card') return { error: 'Əvvəlcə Şans / Sandıq kartını açmalısan!' };
 
   room.pendingTileId = null;
 
@@ -376,6 +409,8 @@ export function getPublicRoomState(room) {
     turnPhase: room.turnPhase,
     lastDice: room.lastDice,
     pendingTileId: room.pendingTileId,
+    pendingCardType: room.pendingCardType,
+    lastDrawnCard: room.lastDrawnCard,
     winnerId: room.winnerId,
     logs: room.logs,
     chat: room.chat.slice(-30),

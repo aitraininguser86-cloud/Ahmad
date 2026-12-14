@@ -23,6 +23,24 @@
     </div>
   </div>
 
+  <!-- Şans / İcma Sandığı Hədiyyə Qutusu Modalı -->
+  <div id="giftCardModal" class="modal hidden">
+    <div id="giftCardBox" class="modal-card gift-modal-card">
+      <div id="giftBadge" class="gift-badge">🎁 ŞANS KARTI</div>
+      <div id="giftBoxClickArea" class="gift-box-stage">
+        <div id="giftEmoji" class="gift-emoji shaking">🎁</div>
+        <div id="giftTapHint" class="gift-tap-hint">Açmaq üçün hədiyyə qutusuna kliklə!</div>
+      </div>
+      <div id="giftRevealArea" class="gift-reveal-area hidden">
+        <div id="giftPlayerName" class="gift-player-name"></div>
+        <p id="giftCardText" class="gift-card-text"></p>
+        <div class="modal-actions">
+          <button id="closeGiftModalBtn" type="button" class="btn btn-primary">Davam et</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Dəvət Modalı -->
   <div id="inviteModal" class="modal hidden">
     <div class="modal-card">
@@ -184,6 +202,7 @@
           <div id="winnerBanner" class="winner-banner hidden"></div>
           <div id="actionControls" class="action-controls">
             <button id="rollBtn" type="button" class="btn btn-primary btn-lg">🎲 Zər At</button>
+            <button id="drawCardBtn" type="button" class="btn btn-accent btn-lg hidden">🎁 Kartı Aç!</button>
             <button id="payJailBtn" type="button" class="btn btn-accent hidden">🔓 Girov Ödə (50 ₼)</button>
             <button id="buyBtn" type="button" class="btn btn-success btn-lg hidden">🏠 Al</button>
             <button id="endTurnBtn" type="button" class="btn btn-secondary btn-lg hidden">➡️ Növbəni Bitir</button>

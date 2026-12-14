@@ -13,6 +13,7 @@ import {
   ownsFullGroup,
   performBuildHouse,
   performBuyProperty,
+  performDrawCard,
   performEndTurn,
   performPayJail,
   performRollDice,
@@ -104,6 +105,13 @@ function maybeRunBotTurn(room) {
         performPayJail(room, active.id);
       }
       performRollDice(room, active.id);
+      broadcastRoom(room);
+      maybeRunBotTurn(room);
+      return;
+    }
+
+    if (room.turnPhase === 'draw_card') {
+      performDrawCard(room, active.id);
       broadcastRoom(room);
       maybeRunBotTurn(room);
       return;
@@ -298,6 +306,18 @@ io.on('connection', (socket) => {
     if (!room) return cb({ error: 'Otaq tapılmadı.' });
 
     const res = performRollDice(room, socket.id);
+    if (res.error) return cb(res);
+    broadcastRoom(room);
+    maybeRunBotTurn(room);
+    cb({ ok: true });
+  });
+
+  socket.on('draw_card', (_, cb = () => {}) => {
+    const user = onlineUsers.get(socket.id);
+    const room = user?.roomCode ? rooms.get(user.roomCode) : null;
+    if (!room) return cb({ error: 'Otaq tapılmadı.' });
+
+    const res = performDrawCard(room, socket.id);
     if (res.error) return cb(res);
     broadcastRoom(room);
     maybeRunBotTurn(room);
