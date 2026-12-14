@@ -891,6 +891,52 @@ if (el('toggleSoundBtn')) {
   });
 }
 
+// --- FULL VIEW / FULLSCREEN TOGGLE ---
+function syncFullscreenBtn() {
+  const isFull =
+    Boolean(document.fullscreenElement) ||
+    el('gameScreen')?.classList.contains('full-view');
+  if (el('fullscreenBtn')) {
+    el('fullscreenBtn').textContent = isFull ? '🗗 Kiçilt' : '⛶ Tam Ekran';
+  }
+}
+
+if (el('fullscreenBtn')) {
+  el('fullscreenBtn').addEventListener('click', async () => {
+    const screenEl = el('gameScreen');
+    const currentlyFull =
+      Boolean(document.fullscreenElement) || screenEl.classList.contains('full-view');
+
+    if (!currentlyFull) {
+      screenEl.classList.add('full-view');
+      try {
+        if (document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen();
+        }
+      } catch {
+        // Fallback: CSS full-view mode still expands across the viewport
+      }
+    } else {
+      screenEl.classList.remove('full-view');
+      try {
+        if (document.fullscreenElement && document.exitFullscreen) {
+          await document.exitFullscreen();
+        }
+      } catch {
+        // ignore
+      }
+    }
+    syncFullscreenBtn();
+  });
+
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement) {
+      el('gameScreen')?.classList.remove('full-view');
+    }
+    syncFullscreenBtn();
+  });
+}
+
 // --- TRADE MODAL ---
 function renderTradeModalLists() {
   if (!currentRoom) return;

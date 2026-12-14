@@ -1561,6 +1561,19 @@ input:focus {
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
 }
 
+.game-screen.full-view .top-bar,
+.game-screen.full-view .game-layout {
+  max-width: 100%;
+}
+
+.game-screen.full-view .game-layout {
+  grid-template-columns: minmax(360px, 88vh) minmax(300px, 1fr);
+}
+
+.game-screen.full-view {
+  padding: 6px 12px;
+}
+
 @media (max-width: 980px) {
   .lobby-grid, .game-layout {
     grid-template-columns: 1fr;
