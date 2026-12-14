@@ -607,6 +607,10 @@ socket.on('room_invite', ({ fromNickname, roomCode }) => {
   el('inviteModal').classList.remove('hidden');
 });
 
+socket.on('disconnect', () => {
+  showToast('⚠️ Serverlə əlaqə kəsildi, yenidən qoşulur...');
+});
+
 socket.on('room_state', (room) => {
   currentRoom = room;
   if (room.status === 'lobby') {
