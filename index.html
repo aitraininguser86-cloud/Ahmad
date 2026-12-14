@@ -11,6 +11,18 @@
 <body>
   <div id="toast" class="toast hidden"></div>
 
+  <!-- 3 Saniyəlik Həbsxana (Türmə) Animasiya Ekranı -->
+  <div id="jailOverlay" class="jail-overlay hidden">
+    <div class="jail-bars">
+      <span></span><span></span><span></span><span></span><span></span><span></span>
+    </div>
+    <div class="jail-card">
+      <div class="jail-icon">🚔</div>
+      <div class="jail-title">HƏBSXANA!</div>
+      <div id="jailOverlayText" class="jail-sub">Həbsxanaya göndərildi!</div>
+    </div>
+  </div>
+
   <!-- Dəvət Modalı -->
   <div id="inviteModal" class="modal hidden">
     <div class="modal-card">
@@ -150,9 +162,12 @@
                 </div>
               </div>
 
-              <!-- Son hadisə zolağı -->
-              <div id="lastEventBanner" class="last-event-banner">
-                🎲 Oyun başladı! Zər atmaq üçün düyməyə bas.
+              <!-- Böyük, oxunaqlı mərkəzi məlumatlandırma xanası -->
+              <div id="centerFeedBox" class="center-feed-box">
+                <div id="lastEventBanner" class="last-event-main">
+                  🎲 Oyun başladı! Zər atmaq üçün düyməyə bas.
+                </div>
+                <div id="recentEventsList" class="recent-events-list"></div>
               </div>
 
               <!-- 3D Zərlər -->
@@ -160,17 +175,18 @@
                 <div id="die1" class="die-3d"></div>
                 <div id="die2" class="die-3d"></div>
               </div>
-
-              <div id="winnerBanner" class="winner-banner hidden"></div>
-
-              <!-- Əsas idarəetmə düymələri -->
-              <div id="actionControls" class="action-controls">
-                <button id="rollBtn" class="btn btn-primary btn-lg">🎲 Zər At</button>
-                <button id="payJailBtn" class="btn btn-accent hidden">🔓 Girov Ödə (50 ₼)</button>
-                <button id="buyBtn" class="btn btn-success btn-lg hidden">🏠 Al</button>
-                <button id="endTurnBtn" class="btn btn-secondary hidden">➡️ Növbəni Bitir</button>
-              </div>
             </div>
+          </div>
+        </div>
+
+        <!-- Düz (2D) İdarəetmə Paneli — Mişka və telefonla 1 kliklə 100% işləyir -->
+        <div class="hud-controls-bar">
+          <div id="winnerBanner" class="winner-banner hidden"></div>
+          <div id="actionControls" class="action-controls">
+            <button id="rollBtn" type="button" class="btn btn-primary btn-lg">🎲 Zər At</button>
+            <button id="payJailBtn" type="button" class="btn btn-accent hidden">🔓 Girov Ödə (50 ₼)</button>
+            <button id="buyBtn" type="button" class="btn btn-success btn-lg hidden">🏠 Al</button>
+            <button id="endTurnBtn" type="button" class="btn btn-secondary btn-lg hidden">➡️ Növbəni Bitir</button>
           </div>
         </div>
       </div>

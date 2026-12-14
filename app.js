@@ -8,7 +8,20 @@ let currentRoom = null;
 let pendingInviteCode = null;
 let selectedTileId = null;
 let is3DView = true;
+let cardsFilter = 'mine'; // 'mine' | 'all'
 let lastRenderedDiceKey = '';
+let lastTopLogText = '';
+
+function triggerJailOverlay(message) {
+  const overlay = el('jailOverlay');
+  el('jailOverlayText').textContent = message.replace('🚔 ', '');
+  overlay.classList.remove('hidden');
+  overlay.style.animation = 'none';
+  void overlay.offsetWidth;
+  overlay.style.animation = '';
+  clearTimeout(overlay._timer);
+  overlay._timer = setTimeout(() => overlay.classList.add('hidden'), 3050);
+}
 
 const urlParams = new URLSearchParams(window.location.search);
 let autoJoinRoomCode = urlParams.get('room') || '';
@@ -105,6 +118,7 @@ function buildBoardTilesOnce() {
       }
       ${icon ? `<div class="tile-icon">${icon}</div>` : ''}
       <div class="tile-name">${tile.name}</div>
+      <div class="tile-owner-tag hidden" id="ownertag-${tile.id}"></div>
       ${tile.price ? `<div class="tile-price">${tile.price} ₼</div>` : ''}
       ${tile.amount ? `<div class="tile-price">-${tile.amount} ₼</div>` : ''}
       <div class="tile-tokens" id="tokens-${tile.id}"></div>
@@ -176,27 +190,47 @@ function openTileDetail(tileId) {
 
 function renderMyDeedCards(room) {
   const container = el('myDeedCards');
-  const myProps = Object.entries(room.properties)
-    .filter(([, prop]) => prop.ownerId === mySocketId)
-    .map(([tileId, prop]) => ({ tile: BOARD_TILES[Number(tileId)], prop }))
+  const allOwned = Object.entries(room.properties)
+    .map(([tileId, prop]) => ({
+      tile: BOARD_TILES[Number(tileId)],
+      prop,
+      owner: room.players.find((p) => p.id === prop.ownerId),
+    }))
     .sort((a, b) => a.tile.id - b.tile.id);
 
+  const myProps = allOwned.filter((x) => x.prop.ownerId === mySocketId);
   el('myCardsCount').textContent = myProps.length;
 
-  if (myProps.length === 0) {
+  const listToShow = cardsFilter === 'all' ? allOwned : myProps;
+
+  const filterHtml = `
+    <div class="cards-filter-bar" style="grid-column: 1 / -1;">
+      <button class="filter-pill ${cardsFilter === 'mine' ? 'active' : ''}" data-cfilter="mine">🃏 Mənim (${myProps.length})</button>
+      <button class="filter-pill ${cardsFilter === 'all' ? 'active' : ''}" data-cfilter="all">🌍 Hamısı (${allOwned.length})</button>
+    </div>
+  `;
+
+  if (listToShow.length === 0) {
     container.innerHTML =
-      '<div class="empty-cards">🃏 Hələ əmlak almamısan.<br/>Zər at və Bakı küçələrini topla!</div>';
+      filterHtml +
+      `<div class="empty-cards">🃏 ${
+        cardsFilter === 'mine'
+          ? 'Hələ əmlak almamısan.<br/>Zər at və Bakı küçələrini topla!'
+          : 'Hələ heç kim əmlak almayıb.'
+      }</div>`;
+    bindCardFilterButtons(room);
     return;
   }
 
   const curPlayer = room.players[room.currentTurnIndex];
   const isMyTurn = curPlayer?.id === mySocketId && room.status === 'playing';
 
-  container.innerHTML = myProps
-    .map(({ tile, prop }) => {
+  const cardsHtml = listToShow
+    .map(({ tile, prop, owner }) => {
       const headBg =
         tile.color || (tile.type === 'metro' ? '#0f172a' : '#0284c7');
-      const fullSet = tile.type === 'property' && ownsFullGroupClient(room, mySocketId, tile.group);
+      const isMine = prop.ownerId === mySocketId;
+      const fullSet = tile.type === 'property' && ownsFullGroupClient(room, prop.ownerId, tile.group);
 
       let currentRentText = '';
       if (tile.type === 'property') {
@@ -208,10 +242,14 @@ function renderMyDeedCards(room) {
             : tile.rent[0];
         currentRentText = `${rentVal} ₼`;
       } else if (tile.type === 'metro') {
-        const mCount = myProps.filter((x) => x.tile.type === 'metro').length;
+        const mCount = allOwned.filter(
+          (x) => x.prop.ownerId === prop.ownerId && x.tile.type === 'metro'
+        ).length;
         currentRentText = `${tile.rent[Math.max(0, mCount - 1)]} ₼`;
       } else {
-        const uCount = myProps.filter((x) => x.tile.type === 'utility').length;
+        const uCount = allOwned.filter(
+          (x) => x.prop.ownerId === prop.ownerId && x.tile.type === 'utility'
+        ).length;
         currentRentText = uCount >= 2 ? 'Zər × 10' : 'Zər × 4';
       }
 
@@ -220,7 +258,7 @@ function renderMyDeedCards(room) {
           ? prop.houses === 5
             ? '🏨 Otel'
             : prop.houses > 0
-            ? '🏠'.repeat(prop.houses)
+            ? `🏠 ×${prop.houses}`
             : fullSet
             ? 'Tam dəst ✓'
             : '0 ev'
@@ -228,14 +266,17 @@ function renderMyDeedCards(room) {
           ? '🚇 Metro'
           : '⚡ Kommunal';
 
-      const canBuildHere = isMyTurn && fullSet && prop.houses < 5;
+      const canBuildHere = isMine && isMyTurn && fullSet && prop.houses < 5;
 
       return `
         <div class="deed-card" data-card-tile="${tile.id}">
           <div class="deed-card-head" style="background:${headBg}">${tile.name}</div>
           <div class="deed-card-body">
+            <div class="deed-owner-pill" style="background:${owner?.color || '#475569'}">
+              ${owner?.token || '👤'} ${owner?.nickname || 'Naməlum'}
+            </div>
             <div class="deed-row"><span>Kirayə:</span><strong>${currentRentText}</strong></div>
-            <div class="deed-row"><span>Status:</span><strong>${houseLabel}</strong></div>
+            <div class="deed-row"><span>Tikili:</span><strong>${houseLabel}</strong></div>
             ${
               canBuildHere
                 ? `<button class="deed-build-btn" data-build-tile="${tile.id}">🏗️ ${prop.houses === 4 ? 'Otel' : 'Ev'} tik (${tile.houseCost} ₼)</button>`
@@ -246,6 +287,9 @@ function renderMyDeedCards(room) {
       `;
     })
     .join('');
+
+  container.innerHTML = filterHtml + cardsHtml;
+  bindCardFilterButtons(room);
 
   container.querySelectorAll('[data-card-tile]').forEach((card) => {
     card.addEventListener('click', (e) => {
@@ -261,6 +305,15 @@ function renderMyDeedCards(room) {
       socket.emit('build_house', { tileId }, (res) => {
         if (res?.error) showToast(res.error);
       });
+    });
+  });
+}
+
+function bindCardFilterButtons(room) {
+  document.querySelectorAll('[data-cfilter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      cardsFilter = btn.dataset.cfilter;
+      renderMyDeedCards(room);
     });
   });
 }
@@ -316,9 +369,24 @@ function renderGame(room) {
   renderDiePips(el('die1'), room.lastDice[0], shouldAnimate);
   renderDiePips(el('die2'), room.lastDice[1], shouldAnimate);
 
-  // Son hadisə
-  if (room.logs[0]) {
-    el('lastEventBanner').textContent = room.logs[0];
+  // Böyük mərkəzi məlumatlandırma xanası (son 4 hadisə)
+  const topLog = room.logs[0] || '🎲 Oyun başladı! Zər atmaq üçün düyməyə bas.';
+  el('lastEventBanner').textContent = topLog;
+  el('recentEventsList').innerHTML = room.logs
+    .slice(1, 4)
+    .map((l) => `<div class="recent-event-line">${l}</div>`)
+    .join('');
+
+  const feedBox = el('centerFeedBox');
+  feedBox.classList.toggle('highlight-build', topLog.startsWith('🏗️'));
+  feedBox.classList.toggle('highlight-jail', topLog.startsWith('🚔'));
+
+  // Yeni həbsxana hadisəsi baş veribsə 3 saniyəlik türmə ekranı göstər
+  if (topLog !== lastTopLogText) {
+    lastTopLogText = topLog;
+    if (topLog.includes('Həbsxanaya göndərildi')) {
+      triggerJailOverlay(topLog);
+    }
   }
 
   // Xanaları yenilə
@@ -336,14 +404,31 @@ function renderGame(room) {
       .join('');
 
     const prop = room.properties[tile.id];
+    const ownerTagEl = el(`ownertag-${tile.id}`);
     if (prop) {
       const owner = room.players.find((p) => p.id === prop.ownerId);
       ownerEl.style.borderColor = owner?.color || '#fff';
-      housesEl.textContent =
-        prop.houses === 5 ? '🏨' : prop.houses > 0 ? '🏠'.repeat(prop.houses) : '';
+
+      ownerTagEl.textContent = owner?.nickname || '';
+      ownerTagEl.style.background = owner?.color || '#334155';
+      ownerTagEl.classList.remove('hidden');
+
+      if (prop.houses === 5) {
+        housesEl.textContent = '🏨 OTEL';
+        housesEl.classList.add('is-hotel');
+      } else if (prop.houses > 0) {
+        housesEl.textContent = `🏠×${prop.houses}`;
+        housesEl.classList.remove('is-hotel');
+      } else {
+        housesEl.textContent = '';
+        housesEl.classList.remove('is-hotel');
+      }
     } else {
       ownerEl.style.borderColor = 'transparent';
+      ownerTagEl.textContent = '';
+      ownerTagEl.classList.add('hidden');
       housesEl.textContent = '';
+      housesEl.classList.remove('is-hotel');
     }
   }
 
@@ -377,21 +462,36 @@ function renderGame(room) {
     winnerBanner.classList.add('hidden');
   }
 
-  // Sağ panel: Oyunçular
+  // Sağ panel: Oyunçular (və aldıqları yerlər)
   el('gamePlayersList').innerHTML = room.players
     .map((p, idx) => {
-      const ownedCount = Object.values(room.properties).filter((pr) => pr.ownerId === p.id).length;
+      const ownedTiles = Object.entries(room.properties)
+        .filter(([, pr]) => pr.ownerId === p.id)
+        .map(([tid, pr]) => ({ tile: BOARD_TILES[Number(tid)], houses: pr.houses }));
       const tileName = BOARD_TILES[p.position]?.name || '';
+      const propsHtml = ownedTiles.length
+        ? `<div class="player-props-tags">${ownedTiles
+            .map(({ tile, houses }) => {
+              const bg = tile.color || (tile.type === 'metro' ? '#0f172a' : '#0284c7');
+              const hBadge = houses === 5 ? ' 🏨' : houses > 0 ? ` 🏠×${houses}` : '';
+              return `<span class="mini-prop-tag" style="background:${bg}">${tile.name}${hBadge}</span>`;
+            })
+            .join('')}</div>`
+        : '';
+
       return `
-        <div class="player-row ${idx === room.currentTurnIndex ? 'active-turn' : ''} ${p.bankrupt ? 'bankrupt' : ''}">
-          <div>
-            <span>${p.token}</span>
-            <strong style="color:${p.color}">${p.nickname}</strong>
-            ${p.id === mySocketId ? '<span class="muted">(Sən)</span>' : ''}
-            ${p.inJail ? '🚔' : ''}
-            <div class="muted">${tileName} · ${ownedCount} kart</div>
+        <div class="player-row ${idx === room.currentTurnIndex ? 'active-turn' : ''} ${p.bankrupt ? 'bankrupt' : ''}" style="flex-direction:column; align-items:stretch;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <div>
+              <span>${p.token}</span>
+              <strong style="color:${p.color}">${p.nickname}</strong>
+              ${p.id === mySocketId ? '<span class="muted">(Sən)</span>' : ''}
+              ${p.inJail ? '🚔' : ''}
+              <div class="muted">${tileName} · ${ownedTiles.length} kart</div>
+            </div>
+            <span class="player-money">${p.money} ₼</span>
           </div>
-          <span class="player-money">${p.money} ₼</span>
+          ${propsHtml}
         </div>
       `;
     })
