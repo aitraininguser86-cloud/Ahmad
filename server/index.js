@@ -1,0 +1,382 @@
+import express from 'express';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Server } from 'socket.io';
+import { BOARD_TILES } from '../shared/boardData.js';
+import {
+  addLog,
+  createInitialRoom,
+  createPlayer,
+  getCurrentPlayer,
+  getPublicRoomState,
+  ownsFullGroup,
+  performBuildHouse,
+  performBuyProperty,
+  performEndTurn,
+  performPayJail,
+  performRollDice,
+} from './gameEngine.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server, {
+  cors: { origin: '*' },
+});
+
+app.use(express.static(path.join(__dirname, '..', 'public')));
+app.use('/shared', express.static(path.join(__dirname, '..', 'shared')));
+
+const onlineUsers = new Map(); // socketId -> { socketId, nickname, roomCode }
+const rooms = new Map(); // roomCode -> roomState
+
+function generateRoomCode() {
+  for (let i = 0; i < 50; i++) {
+    const num = Math.floor(1000 + Math.random() * 9000);
+    const code = `BAKU-${num}`;
+    if (!rooms.has(code)) return code;
+  }
+  return `BAKU-${Date.now().toString().slice(-4)}`;
+}
+
+function broadcastOnlineUsers() {
+  const list = Array.from(onlineUsers.values()).map((u) => ({
+    nickname: u.nickname,
+    inRoom: Boolean(u.roomCode),
+  }));
+  io.emit('online_users', list);
+}
+
+function broadcastRoom(room) {
+  io.to(room.code).emit('room_state', getPublicRoomState(room));
+}
+
+function leaveCurrentRoom(socket) {
+  const user = onlineUsers.get(socket.id);
+  if (!user || !user.roomCode) return;
+
+  const room = rooms.get(user.roomCode);
+  const oldCode = user.roomCode;
+  user.roomCode = null;
+  socket.leave(oldCode);
+
+  if (!room) return;
+
+  if (room.status === 'lobby') {
+    room.players = room.players.filter((p) => p.id !== socket.id);
+    addLog(room, `👋 ${user.nickname} otaqdan çıxdı.`);
+
+    const humanPlayers = room.players.filter((p) => !p.isBot);
+    if (humanPlayers.length === 0) {
+      rooms.delete(oldCode);
+      return;
+    }
+    if (room.hostId === socket.id) {
+      room.hostId = humanPlayers[0].id;
+    }
+    broadcastRoom(room);
+  } else if (room.status === 'playing') {
+    const player = room.players.find((p) => p.id === socket.id);
+    if (player && !player.bankrupt) {
+      // Oyundan çıxan oyunçunu avtomatik bota çeviririk ki oyun pozulmasın
+      player.isBot = true;
+      player.nickname = `${player.nickname} (Bot)`;
+      addLog(room, `🤖 ${user.nickname} ayrıldı — oyunu bot davam etdirir.`);
+      broadcastRoom(room);
+      maybeRunBotTurn(room);
+    }
+  }
+}
+
+function maybeRunBotTurn(room) {
+  if (!room || room.status !== 'playing') return;
+  const current = getCurrentPlayer(room);
+  if (!current || !current.isBot || current.bankrupt) return;
+
+  setTimeout(() => {
+    if (!rooms.has(room.code) || room.status !== 'playing') return;
+    const active = getCurrentPlayer(room);
+    if (!active || active.id !== current.id || !active.isBot) return;
+
+    if (room.turnPhase === 'roll') {
+      if (active.inJail && active.money >= 200) {
+        performPayJail(room, active.id);
+      }
+      performRollDice(room, active.id);
+      broadcastRoom(room);
+      maybeRunBotTurn(room);
+      return;
+    }
+
+    if (room.turnPhase === 'action' && room.pendingTileId !== null) {
+      const tile = BOARD_TILES[room.pendingTileId];
+      if (tile && active.money >= tile.price + 120) {
+        performBuyProperty(room, active.id);
+      } else {
+        room.pendingTileId = null;
+        room.turnPhase = 'done';
+      }
+      broadcastRoom(room);
+      maybeRunBotTurn(room);
+      return;
+    }
+
+    if (room.turnPhase === 'done') {
+      // Ev tikmə fürsəti varsa tiksin
+      for (const tile of BOARD_TILES) {
+        if (tile.type !== 'property') continue;
+        const prop = room.properties[tile.id];
+        if (
+          prop &&
+          prop.ownerId === active.id &&
+          prop.houses < 5 &&
+          ownsFullGroup(room, active.id, tile.group) &&
+          active.money >= tile.houseCost + 250
+        ) {
+          performBuildHouse(room, active.id, tile.id);
+          break;
+        }
+      }
+
+      performEndTurn(room, active.id);
+      broadcastRoom(room);
+      maybeRunBotTurn(room);
+    }
+  }, 1100);
+}
+
+io.on('connection', (socket) => {
+  socket.on('register_nickname', ({ nickname }, cb = () => {}) => {
+    const clean = String(nickname || '').trim().slice(0, 18);
+    if (clean.length < 2) {
+      return cb({ error: 'Nickname ən azı 2 hərf olmalıdır.' });
+    }
+
+    const taken = Array.from(onlineUsers.values()).some(
+      (u) => u.socketId !== socket.id && u.nickname.toLowerCase() === clean.toLowerCase()
+    );
+    if (taken) {
+      return cb({ error: 'Bu nickname hazırda onlayndır, başqasını seçin.' });
+    }
+
+    const existing = onlineUsers.get(socket.id);
+    onlineUsers.set(socket.id, {
+      socketId: socket.id,
+      nickname: clean,
+      roomCode: existing?.roomCode || null,
+    });
+
+    broadcastOnlineUsers();
+    cb({ ok: true, nickname: clean, socketId: socket.id });
+  });
+
+  socket.on('create_room', (_, cb = () => {}) => {
+    const user = onlineUsers.get(socket.id);
+    if (!user) return cb({ error: 'Əvvəlcə nickname daxil edin.' });
+
+    leaveCurrentRoom(socket);
+
+    const code = generateRoomCode();
+    const room = createInitialRoom(code, socket.id, user.nickname);
+    rooms.set(code, room);
+    user.roomCode = code;
+    socket.join(code);
+
+    broadcastOnlineUsers();
+    broadcastRoom(room);
+    cb({ ok: true, code });
+  });
+
+  socket.on('join_room', ({ code }, cb = () => {}) => {
+    const user = onlineUsers.get(socket.id);
+    if (!user) return cb({ error: 'Əvvəlcə nickname daxil edin.' });
+
+    const cleanCode = String(code || '').trim().toUpperCase();
+    const room = rooms.get(cleanCode);
+    if (!room) return cb({ error: 'Belə otaq tapılmadı.' });
+    if (room.status !== 'lobby') return cb({ error: 'Bu otaqda oyun artıq başlayıb.' });
+    if (room.players.length >= 4) return cb({ error: 'Otaq doludur (maksimum 4 oyunçu).' });
+
+    if (user.roomCode === cleanCode) {
+      return cb({ ok: true, code: cleanCode });
+    }
+
+    leaveCurrentRoom(socket);
+
+    const newPlayer = createPlayer(socket.id, user.nickname, room.players.length, false);
+    room.players.push(newPlayer);
+    user.roomCode = cleanCode;
+    socket.join(cleanCode);
+
+    addLog(room, `👋 ${user.nickname} otağa qoşuldu!`);
+    broadcastOnlineUsers();
+    broadcastRoom(room);
+    cb({ ok: true, code: cleanCode });
+  });
+
+  socket.on('invite_player', ({ targetNickname }, cb = () => {}) => {
+    const inviter = onlineUsers.get(socket.id);
+    if (!inviter) return cb({ error: 'Əvvəlcə nickname daxil edin.' });
+
+    const cleanTarget = String(targetNickname || '').trim().toLowerCase();
+    const targetUser = Array.from(onlineUsers.values()).find(
+      (u) => u.nickname.toLowerCase() === cleanTarget
+    );
+
+    if (!targetUser) {
+      return cb({ error: `"${targetNickname}" hazırda onlayn deyil.` });
+    }
+    if (targetUser.socketId === socket.id) {
+      return cb({ error: 'Özünü dəvət edə bilməzsən.' });
+    }
+
+    // Dəvət göndərən hələ otaqda deyilsə, avtomatik otaq yaradırıq!
+    if (!inviter.roomCode) {
+      const code = generateRoomCode();
+      const room = createInitialRoom(code, socket.id, inviter.nickname);
+      rooms.set(code, room);
+      inviter.roomCode = code;
+      socket.join(code);
+      broadcastOnlineUsers();
+      broadcastRoom(room);
+    }
+
+    const room = rooms.get(inviter.roomCode);
+    if (!room || room.status !== 'lobby') {
+      return cb({ error: 'Yalnız gözləmə otağından dəvət göndərmək olar.' });
+    }
+    if (room.players.length >= 4) {
+      return cb({ error: 'Otaq doludur.' });
+    }
+
+    io.to(targetUser.socketId).emit('room_invite', {
+      fromNickname: inviter.nickname,
+      roomCode: room.code,
+    });
+
+    cb({ ok: true, code: room.code, target: targetUser.nickname });
+  });
+
+  socket.on('add_bot', (_, cb = () => {}) => {
+    const user = onlineUsers.get(socket.id);
+    const room = user?.roomCode ? rooms.get(user.roomCode) : null;
+    if (!room) return cb({ error: 'Otaq tapılmadı.' });
+    if (room.hostId !== socket.id) return cb({ error: 'Yalnız otaq sahibi bot əlavə edə bilər.' });
+    if (room.status !== 'lobby') return cb({ error: 'Oyun artıq başlayıb.' });
+    if (room.players.length >= 4) return cb({ error: 'Otaq doludur (maks. 4 oyunçu).' });
+
+    const botNum = room.players.filter((p) => p.isBot).length + 1;
+    const botNames = ['BakıBot', 'XəzərBot', 'AlovBot'];
+    const botName = botNames[(botNum - 1) % botNames.length];
+    const bot = createPlayer(`bot-${Date.now()}-${botNum}`, botName, room.players.length, true);
+    room.players.push(bot);
+    addLog(room, `🤖 ${botName} otağa əlavə olundu.`);
+    broadcastRoom(room);
+    cb({ ok: true });
+  });
+
+  socket.on('start_game', (_, cb = () => {}) => {
+    const user = onlineUsers.get(socket.id);
+    const room = user?.roomCode ? rooms.get(user.roomCode) : null;
+    if (!room) return cb({ error: 'Otaq tapılmadı.' });
+    if (room.hostId !== socket.id) return cb({ error: 'Yalnız otaq sahibi oyunu başlada bilər.' });
+    if (room.players.length < 2) return cb({ error: 'Başlamaq üçün ən azı 2 oyunçu lazımdır (dost dəvət et və ya Bot əlavə et).' });
+
+    room.status = 'playing';
+    room.currentTurnIndex = 0;
+    room.turnPhase = 'roll';
+    addLog(room, `🚀 Bakı Manapoli başladı! İlk növbə: ${room.players[0].nickname}`);
+    broadcastRoom(room);
+    maybeRunBotTurn(room);
+    cb({ ok: true });
+  });
+
+  socket.on('roll_dice', (_, cb = () => {}) => {
+    const user = onlineUsers.get(socket.id);
+    const room = user?.roomCode ? rooms.get(user.roomCode) : null;
+    if (!room) return cb({ error: 'Otaq tapılmadı.' });
+
+    const res = performRollDice(room, socket.id);
+    if (res.error) return cb(res);
+    broadcastRoom(room);
+    maybeRunBotTurn(room);
+    cb({ ok: true });
+  });
+
+  socket.on('pay_jail', (_, cb = () => {}) => {
+    const user = onlineUsers.get(socket.id);
+    const room = user?.roomCode ? rooms.get(user.roomCode) : null;
+    if (!room) return cb({ error: 'Otaq tapılmadı.' });
+
+    const res = performPayJail(room, socket.id);
+    if (res.error) return cb(res);
+    broadcastRoom(room);
+    cb({ ok: true });
+  });
+
+  socket.on('buy_property', (_, cb = () => {}) => {
+    const user = onlineUsers.get(socket.id);
+    const room = user?.roomCode ? rooms.get(user.roomCode) : null;
+    if (!room) return cb({ error: 'Otaq tapılmadı.' });
+
+    const res = performBuyProperty(room, socket.id);
+    if (res.error) return cb(res);
+    broadcastRoom(room);
+    cb({ ok: true });
+  });
+
+  socket.on('build_house', ({ tileId }, cb = () => {}) => {
+    const user = onlineUsers.get(socket.id);
+    const room = user?.roomCode ? rooms.get(user.roomCode) : null;
+    if (!room) return cb({ error: 'Otaq tapılmadı.' });
+
+    const res = performBuildHouse(room, socket.id, Number(tileId));
+    if (res.error) return cb(res);
+    broadcastRoom(room);
+    cb({ ok: true });
+  });
+
+  socket.on('end_turn', (_, cb = () => {}) => {
+    const user = onlineUsers.get(socket.id);
+    const room = user?.roomCode ? rooms.get(user.roomCode) : null;
+    if (!room) return cb({ error: 'Otaq tapılmadı.' });
+
+    const res = performEndTurn(room, socket.id);
+    if (res.error) return cb(res);
+    broadcastRoom(room);
+    maybeRunBotTurn(room);
+    cb({ ok: true });
+  });
+
+  socket.on('room_chat', ({ text }) => {
+    const user = onlineUsers.get(socket.id);
+    const room = user?.roomCode ? rooms.get(user.roomCode) : null;
+    const clean = String(text || '').trim().slice(0, 160);
+    if (!room || !clean) return;
+
+    room.chat.push({
+      sender: user.nickname,
+      text: clean,
+      time: new Date().toLocaleTimeString('az-AZ', { hour: '2-digit', minute: '2-digit' }),
+    });
+    if (room.chat.length > 50) room.chat = room.chat.slice(-50);
+    broadcastRoom(room);
+  });
+
+  socket.on('leave_room', () => {
+    leaveCurrentRoom(socket);
+    broadcastOnlineUsers();
+  });
+
+  socket.on('disconnect', () => {
+    leaveCurrentRoom(socket);
+    onlineUsers.delete(socket.id);
+    broadcastOnlineUsers();
+  });
+});
+
+const PORT = Number(process.env.PORT || 3000);
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`\n🎲 Bakı Manapoli serveri işə düşdü: http://localhost:${PORT}\n`);
+});
