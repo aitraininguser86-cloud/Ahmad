@@ -115,12 +115,11 @@ function buildBoardTilesOnce() {
       <div class="tile-owner-bar" id="owner-${tile.id}"></div>
       ${
         tile.color
-          ? `<div class="tile-color" style="background:${tile.color}"><span class="tile-houses" id="houses-${tile.id}"></span></div>`
-          : `<div class="tile-houses" id="houses-${tile.id}"></div>`
+          ? `<div class="tile-color" style="background:${tile.color}"><span class="tile-owner-tag on-color-bar hidden" id="ownertag-${tile.id}"></span><span class="tile-houses" id="houses-${tile.id}"></span></div>`
+          : `<div class="tile-owner-tag hidden" id="ownertag-${tile.id}"></div><div class="tile-houses" id="houses-${tile.id}"></div>`
       }
       ${icon ? `<div class="tile-icon">${icon}</div>` : ''}
       <div class="tile-name">${tile.name}</div>
-      <div class="tile-owner-tag hidden" id="ownertag-${tile.id}"></div>
       ${tile.price ? `<div class="tile-price">${tile.price} ₼</div>` : ''}
       ${tile.amount ? `<div class="tile-price">-${tile.amount} ₼</div>` : ''}
       <div class="tile-tokens" id="tokens-${tile.id}"></div>
