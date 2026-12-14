@@ -321,7 +321,11 @@ export function performBuildHouse(room, playerId, tileId) {
   player.money -= tile.houseCost;
   prop.houses += 1;
   const builtName = prop.houses === 5 ? 'Otel 🏨' : `${prop.houses}-ci Ev 🏠`;
-  addLog(room, `🏗️ ${player.nickname} "${tile.name}" üzərində ${builtName} tikdi (-${tile.houseCost} ₼).`);
+  const newRent = tile.rent[prop.houses] || tile.rent[0];
+  addLog(
+    room,
+    `🏗️ ${player.nickname} "${tile.name}" üzərində ${builtName} tikdi! Artıq buraya düşsəniz ${newRent} ₼ kirayə ödəyəcəksiniz!`
+  );
   return { ok: true };
 }
 
