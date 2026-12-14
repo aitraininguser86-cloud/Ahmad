@@ -13,10 +13,16 @@ import {
   ownsFullGroup,
   performBuildHouse,
   performBuyProperty,
+  performDeclareBankrupt,
   performDrawCard,
   performEndTurn,
+  performMortgageProperty,
   performPayJail,
+  performProposeTrade,
+  performRedeemProperty,
+  performRespondTrade,
   performRollDice,
+  performUseJailFreeCard,
 } from './gameEngine.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -335,6 +341,39 @@ io.on('connection', (socket) => {
     cb({ ok: true });
   });
 
+  socket.on('use_jail_free', (_, cb = () => {}) => {
+    const user = onlineUsers.get(socket.id);
+    const room = user?.roomCode ? rooms.get(user.roomCode) : null;
+    if (!room) return cb({ error: 'Otaq tapılmadı.' });
+
+    const res = performUseJailFreeCard(room, socket.id);
+    if (res.error) return cb(res);
+    broadcastRoom(room);
+    cb({ ok: true });
+  });
+
+  socket.on('propose_trade', (payload, cb = () => {}) => {
+    const user = onlineUsers.get(socket.id);
+    const room = user?.roomCode ? rooms.get(user.roomCode) : null;
+    if (!room) return cb({ error: 'Otaq tapılmadı.' });
+
+    const res = performProposeTrade(room, socket.id, payload || {});
+    if (res.error) return cb(res);
+    broadcastRoom(room);
+    cb(res);
+  });
+
+  socket.on('respond_trade', ({ accept }, cb = () => {}) => {
+    const user = onlineUsers.get(socket.id);
+    const room = user?.roomCode ? rooms.get(user.roomCode) : null;
+    if (!room) return cb({ error: 'Otaq tapılmadı.' });
+
+    const res = performRespondTrade(room, socket.id, Boolean(accept));
+    if (res.error) return cb(res);
+    broadcastRoom(room);
+    cb({ ok: true });
+  });
+
   socket.on('buy_property', (_, cb = () => {}) => {
     const user = onlineUsers.get(socket.id);
     const room = user?.roomCode ? rooms.get(user.roomCode) : null;
@@ -354,6 +393,41 @@ io.on('connection', (socket) => {
     const res = performBuildHouse(room, socket.id, Number(tileId));
     if (res.error) return cb(res);
     broadcastRoom(room);
+    cb({ ok: true });
+  });
+
+  socket.on('mortgage_property', ({ tileId }, cb = () => {}) => {
+    const user = onlineUsers.get(socket.id);
+    const room = user?.roomCode ? rooms.get(user.roomCode) : null;
+    if (!room) return cb({ error: 'Otaq tapılmadı.' });
+
+    const res = performMortgageProperty(room, socket.id, Number(tileId));
+    if (res.error) return cb(res);
+    broadcastRoom(room);
+    maybeRunBotTurn(room);
+    cb({ ok: true });
+  });
+
+  socket.on('redeem_property', ({ tileId }, cb = () => {}) => {
+    const user = onlineUsers.get(socket.id);
+    const room = user?.roomCode ? rooms.get(user.roomCode) : null;
+    if (!room) return cb({ error: 'Otaq tapılmadı.' });
+
+    const res = performRedeemProperty(room, socket.id, Number(tileId));
+    if (res.error) return cb(res);
+    broadcastRoom(room);
+    cb({ ok: true });
+  });
+
+  socket.on('declare_bankrupt', (_, cb = () => {}) => {
+    const user = onlineUsers.get(socket.id);
+    const room = user?.roomCode ? rooms.get(user.roomCode) : null;
+    if (!room) return cb({ error: 'Otaq tapılmadı.' });
+
+    const res = performDeclareBankrupt(room, socket.id);
+    if (res.error) return cb(res);
+    broadcastRoom(room);
+    maybeRunBotTurn(room);
     cb({ ok: true });
   });
 

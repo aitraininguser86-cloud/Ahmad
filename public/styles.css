@@ -1034,6 +1034,139 @@ input:focus {
 
 .deed-build-btn:hover { background: #059669; }
 
+.deed-mortgage-btn {
+  margin-top: 4px;
+  width: 100%;
+  padding: 5px 6px;
+  font-size: 0.72rem;
+  border-radius: 7px;
+  border: none;
+  background: #7c3aed;
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.deed-redeem-btn {
+  margin-top: 4px;
+  width: 100%;
+  padding: 5px 6px;
+  font-size: 0.72rem;
+  border-radius: 7px;
+  border: none;
+  background: #f59e0b;
+  color: #111827;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.deed-card.is-mortgaged {
+  opacity: 0.78;
+  border-color: #ef4444;
+  background: #f1f5f9;
+}
+
+.tile.is-mortgaged {
+  background: #cbd5e1;
+  filter: grayscale(0.45);
+}
+
+.debt-modal-card {
+  max-width: 420px;
+  border: 2px solid #ef4444;
+}
+
+.debt-cards-list {
+  margin-top: 12px;
+  max-height: 260px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+
+.debt-card-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  gap: 8px;
+}
+
+.pot-chip {
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(16, 185, 129, 0.5);
+  color: #6ee7b7;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.trade-modal-card {
+  max-width: 520px;
+}
+
+.trade-row-select {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+  text-align: left;
+}
+
+.trade-select {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  padding: 8px 10px;
+  font-size: 0.92rem;
+}
+
+.trade-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  text-align: left;
+}
+
+.trade-col {
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.trade-props-list {
+  max-height: 150px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.82rem;
+}
+
+.trade-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.trade-check input {
+  flex: 0;
+  width: 15px;
+  height: 15px;
+}
+
 .empty-cards {
   grid-column: 1 / -1;
   text-align: center;

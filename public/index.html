@@ -23,6 +23,59 @@
     </div>
   </div>
 
+  <!-- Ticarət Təklifi Göndərmə Modalı -->
+  <div id="tradeModal" class="modal hidden">
+    <div class="modal-card trade-modal-card">
+      <div class="modal-badge">🤝 TİCARƏT / MÜBADİLƏ</div>
+      <div class="trade-row-select">
+        <label class="muted">Kimlə ticarət edirsən?</label>
+        <select id="tradeTargetSelect" class="trade-select"></select>
+      </div>
+      <div class="trade-columns">
+        <div class="trade-col">
+          <div class="section-title">Sən verirsən</div>
+          <div id="tradeMyProps" class="trade-props-list"></div>
+          <input id="tradeOfferMoney" type="number" min="0" step="10" placeholder="Pul (₼)" />
+        </div>
+        <div class="trade-col">
+          <div class="section-title">Sən istəyirsən</div>
+          <div id="tradeTheirProps" class="trade-props-list"></div>
+          <input id="tradeRequestMoney" type="number" min="0" step="10" placeholder="Pul (₼)" />
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="sendTradeBtn" type="button" class="btn btn-primary">🤝 Təklif Göndər</button>
+        <button id="closeTradeModalBtn" type="button" class="btn btn-ghost">Ləğv et</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Gələn Ticarət Təklifi Modalı -->
+  <div id="incomingTradeModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-badge">🤝 YENİ TİCARƏT TƏKLİFİ</div>
+      <h3 id="incomingTradeTitle"></h3>
+      <div id="incomingTradeDetails" class="deed-modal-body" style="color:#e2e8f0;"></div>
+      <div class="modal-actions">
+        <button id="acceptTradeBtn" type="button" class="btn btn-success">✅ Qəbul et</button>
+        <button id="declineTradeBtn" type="button" class="btn btn-danger">❌ Rədd et</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Borc / Girov Modalı (Pulu çatmayanda) -->
+  <div id="debtModal" class="modal hidden">
+    <div class="modal-card debt-modal-card">
+      <div class="modal-badge">⚠️ PULUN ÇATMIR — GİROV QOY!</div>
+      <h3 id="debtTitle">Borc ödənilməlidir</h3>
+      <p id="debtSummary" class="muted mt-12"></p>
+      <div id="debtCardsList" class="debt-cards-list"></div>
+      <div class="modal-actions">
+        <button id="declareBankruptBtn" type="button" class="btn btn-danger btn-sm">🏳️ İflas et</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Şans / İcma Sandığı Hədiyyə Qutusu Modalı -->
   <div id="giftCardModal" class="modal hidden">
     <div id="giftCardBox" class="modal-card gift-modal-card">
@@ -62,8 +115,10 @@
       </div>
       <div id="tileDetailBody" class="deed-modal-body"></div>
       <div class="modal-actions">
-        <button id="buildHouseBtn" class="btn btn-success hidden">🏗️ Ev tik</button>
-        <button id="closeTileModalBtn" class="btn btn-ghost">Bağla</button>
+        <button id="buildHouseBtn" type="button" class="btn btn-success hidden">🏗️ Ev tik</button>
+        <button id="mortgageTileBtn" type="button" class="btn btn-accent hidden">🏦 Girov qoy</button>
+        <button id="redeemTileBtn" type="button" class="btn btn-primary hidden">🔓 Girovdan çıxar</button>
+        <button id="closeTileModalBtn" type="button" class="btn btn-ghost">Bağla</button>
       </div>
     </div>
   </div>
@@ -152,9 +207,11 @@
         <span id="gameRoomCode" class="code-chip"></span>
       </div>
       <div class="top-right">
+        <span id="parkingPotChip" class="pot-chip">🅿️ Fondu: 0 ₼</span>
         <span id="turnIndicator" class="turn-chip">Növbə...</span>
-        <button id="toggle3DBtn" class="btn btn-ghost btn-sm" title="3D / 2D görünüşü dəyiş">🎥 3D: Açıq</button>
-        <button id="exitGameBtn" class="btn btn-danger btn-sm">Çıx</button>
+        <button id="toggleSoundBtn" type="button" class="btn btn-ghost btn-sm" title="Səs effektləri">🔊 Səs</button>
+        <button id="toggle3DBtn" type="button" class="btn btn-ghost btn-sm" title="3D / 2D görünüşü dəyiş">🎥 3D: Açıq</button>
+        <button id="exitGameBtn" type="button" class="btn btn-danger btn-sm">Çıx</button>
       </div>
     </header>
 
@@ -203,9 +260,11 @@
           <div id="actionControls" class="action-controls">
             <button id="rollBtn" type="button" class="btn btn-primary btn-lg">🎲 Zər At</button>
             <button id="drawCardBtn" type="button" class="btn btn-accent btn-lg hidden">🎁 Kartı Aç!</button>
+            <button id="useJailFreeBtn" type="button" class="btn btn-success hidden">🎟️ Pulsuz Çıx</button>
             <button id="payJailBtn" type="button" class="btn btn-accent hidden">🔓 Girov Ödə (50 ₼)</button>
             <button id="buyBtn" type="button" class="btn btn-success btn-lg hidden">🏠 Al</button>
             <button id="endTurnBtn" type="button" class="btn btn-secondary btn-lg hidden">➡️ Növbəni Bitir</button>
+            <button id="openTradeBtn" type="button" class="btn btn-ghost">🤝 Ticarət</button>
           </div>
         </div>
       </div>

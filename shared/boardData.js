@@ -54,6 +54,7 @@ export const CHANCE_CARDS = [
   { text: '3 xana geri çəkil.', action: 'move_rel', delta: -3 },
   { text: 'Qaydanı pozdun — birbaşa Həbsxanaya get!', action: 'jail' },
   { text: '28 May metrosuna get (BAŞLA-dan keçsən +200 ₼).', action: 'move', target: 15 },
+  { text: '🎟️ Həbsxanadan Pulsuz Çıxış kartı qazandın! İstədiyin vaxt istifadə edə bilərsən.', action: 'jail_free' },
 ];
 
 export const CHEST_CARDS = [
@@ -65,6 +66,7 @@ export const CHEST_CARDS = [
   { text: 'Hər oyunçudan ad günü hədiyyəsi olaraq +50 ₼ al!', action: 'collect_all', amount: 50 },
   { text: 'Vergi geri ödənişi: +75 ₼.', action: 'money', amount: 75 },
   { text: 'BAŞLA xanasına qayıt (+200 ₼).', action: 'move', target: 0 },
+  { text: '🎟️ Həbsxanadan Pulsuz Çıxış kartı qazandın!', action: 'jail_free' },
 ];
 
 export const PLAYER_COLORS = ['#EF4444', '#3B82F6', '#10B981', '#F59E0B'];
