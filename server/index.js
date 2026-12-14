@@ -5,6 +5,12 @@ import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
 import { BOARD_TILES } from '../shared/boardData.js';
 import {
+  getUserByToken,
+  loginLocalUser,
+  loginWithGoogleCredential,
+  registerLocalUser,
+} from './auth.js';
+import {
   addLog,
   createInitialRoom,
   createPlayer,
@@ -32,8 +38,42 @@ const io = new Server(server, {
   cors: { origin: '*' },
 });
 
+app.use(express.json());
 app.use(express.static(path.join(__dirname, '..', 'public')));
 app.use('/shared', express.static(path.join(__dirname, '..', 'shared')));
+
+// --- AUTH API ROUTES ---
+app.get('/api/auth/config', (req, res) => {
+  res.json({
+    googleClientId: process.env.GOOGLE_CLIENT_ID || '',
+  });
+});
+
+app.post('/api/auth/register', (req, res) => {
+  const result = registerLocalUser(req.body || {});
+  if (result.error) return res.status(400).json(result);
+  res.json(result);
+});
+
+app.post('/api/auth/login', (req, res) => {
+  const result = loginLocalUser(req.body || {});
+  if (result.error) return res.status(400).json(result);
+  res.json(result);
+});
+
+app.post('/api/auth/google', async (req, res) => {
+  const result = await loginWithGoogleCredential(req.body?.credential);
+  if (result.error) return res.status(400).json(result);
+  res.json(result);
+});
+
+app.get('/api/auth/me', (req, res) => {
+  const authHeader = req.headers.authorization || '';
+  const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+  const user = getUserByToken(token);
+  if (!user) return res.status(401).json({ error: 'Sessiya bitib.' });
+  res.json({ ok: true, user });
+});
 
 const onlineUsers = new Map(); // socketId -> { socketId, nickname, roomCode }
 const rooms = new Map(); // roomCode -> roomState

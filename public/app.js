@@ -10,7 +10,7 @@ let pendingPasswordRoomCode = null;
 let selectedTileId = null;
 let is3DView = true;
 let soundEnabled = true;
-let cardsFilter = 'mine'; // 'mine' | 'all'
+let inspectedPlayerId = null; // null = öz kartlarım, başqa oyunçunun id-si = onun kartları
 let lastRenderedDiceKey = '';
 let lastTopLogText = '';
 let lastShownCardId = '';
@@ -339,24 +339,35 @@ function renderMyDeedCards(room) {
   const myProps = allOwned.filter((x) => x.prop.ownerId === mySocketId);
   el('myCardsCount').textContent = myProps.length;
 
-  const listToShow = cardsFilter === 'all' ? allOwned : myProps;
+  const targetId = inspectedPlayerId || mySocketId;
+  const targetPlayer = room.players.find((p) => p.id === targetId);
+  const isInspectingOther = Boolean(inspectedPlayerId && inspectedPlayerId !== mySocketId && targetPlayer);
 
-  const filterHtml = `
-    <div class="cards-filter-bar" style="grid-column: 1 / -1;">
-      <button class="filter-pill ${cardsFilter === 'mine' ? 'active' : ''}" data-cfilter="mine">🃏 Mənim (${myProps.length})</button>
-      <button class="filter-pill ${cardsFilter === 'all' ? 'active' : ''}" data-cfilter="all">🌍 Hamısı (${allOwned.length})</button>
-    </div>
-  `;
+  const listToShow = allOwned.filter((x) => x.prop.ownerId === targetId);
+
+  const bannerHtml = isInspectingOther
+    ? `
+      <div class="inspect-banner">
+        <span>👁️ <strong>${targetPlayer.token} ${targetPlayer.nickname}</strong> — ${listToShow.length} kart (${targetPlayer.money} ₼)</span>
+        <button class="btn btn-ghost btn-sm" id="backToMyCardsBtn">← Öz kartlarım</button>
+      </div>
+    `
+    : '';
 
   if (listToShow.length === 0) {
     container.innerHTML =
-      filterHtml +
-      `<div class="empty-cards">🃏 ${
-        cardsFilter === 'mine'
-          ? 'Hələ əmlak almamısan.<br/>Zər at və Bakı küçələrini topla!'
-          : 'Hələ heç kim əmlak almayıb.'
+      bannerHtml +
+      `<div class="empty-cards" style="width:100%">🃏 ${
+        isInspectingOther
+          ? `${targetPlayer.nickname} hələ əmlak almayıb.`
+          : 'Hələ əmlak almamısan.<br/>Zər at və Bakı küçələrini topla!'
       }</div>`;
-    bindCardFilterButtons(room);
+    if (el('backToMyCardsBtn')) {
+      el('backToMyCardsBtn').addEventListener('click', () => {
+        inspectedPlayerId = null;
+        renderGame(room);
+      });
+    }
     return;
   }
 
@@ -364,19 +375,18 @@ function renderMyDeedCards(room) {
   const isMyTurn = curPlayer?.id === mySocketId && room.status === 'playing';
 
   const GROUP_LABELS = {
-    brown: 'Qəhvəyi Küçələr',
-    lightblue: 'Açıq Mavi Küçələr',
-    pink: 'Çəhrayı Küçələr',
-    orange: 'Narıncı Küçələr',
-    red: 'Qırmızı Küçələr',
-    yellow: 'Sarı Küçələr',
-    green: 'Yaşıl Küçələr',
-    darkblue: 'Tünd Göy (VIP)',
-    metro: '🚇 Bakı Metroları',
-    utility: '⚡ Kommunallar',
+    brown: 'Qəhvəyi',
+    lightblue: 'Açıq Mavi',
+    pink: 'Çəhrayı',
+    orange: 'Narıncı',
+    red: 'Qırmızı',
+    yellow: 'Sarı',
+    green: 'Yaşıl',
+    darkblue: 'Tünd Göy',
+    metro: '🚇 Metro',
+    utility: '⚡ Kommunal',
   };
 
-  // Eyni rəngli kartları qruplaşdırıb poker dəsti (fan) kimi göstəririk
   const groupsMap = new Map();
   for (const item of listToShow) {
     const key = item.tile.group || item.tile.type;
@@ -384,7 +394,7 @@ function renderMyDeedCards(room) {
     groupsMap.get(key).push(item);
   }
 
-  const renderSingleCard = ({ tile, prop, owner }) => {
+  const renderSingleCard = ({ tile, prop }) => {
     const headBg = tile.color || (tile.type === 'metro' ? '#0f172a' : '#0284c7');
     const isMine = prop.ownerId === mySocketId;
     const fullSet = tile.type === 'property' && ownsFullGroupClient(room, prop.ownerId, tile.group);
@@ -434,9 +444,6 @@ function renderMyDeedCards(room) {
       <div class="deed-card ${prop.mortgaged ? 'is-mortgaged' : ''}" data-card-tile="${tile.id}">
         <div class="deed-card-head" style="background:${headBg}">${tile.name}</div>
         <div class="deed-card-body">
-          <div class="deed-owner-pill" style="background:${owner?.color || '#475569'}">
-            ${owner?.token || '👤'} ${owner?.nickname || 'Naməlum'}
-          </div>
           <div class="deed-row"><span>Kirayə:</span><strong>${prop.mortgaged ? '0 ₼' : currentRentText}</strong></div>
           <div class="deed-row"><span>Girov:</span><strong>${mVal} ₼</strong></div>
           <div class="deed-row"><span>Status:</span><strong>${houseLabel}</strong></div>
@@ -447,12 +454,12 @@ function renderMyDeedCards(room) {
           }
           ${
             canMortgageHere
-              ? `<button class="deed-mortgage-btn" data-mortgage-tile="${tile.id}">🏦 Girov qoy (+${mVal} ₼)</button>`
+              ? `<button class="deed-mortgage-btn" data-mortgage-tile="${tile.id}">🏦 Girov (+${mVal} ₼)</button>`
               : ''
           }
           ${
             canRedeemHere
-              ? `<button class="deed-redeem-btn" data-redeem-tile="${tile.id}">🔓 Girovdan çıxar (-${mVal} ₼)</button>`
+              ? `<button class="deed-redeem-btn" data-redeem-tile="${tile.id}">🔓 Çıxar (-${mVal} ₼)</button>`
               : ''
           }
         </div>
@@ -463,14 +470,14 @@ function renderMyDeedCards(room) {
   const groupsHtml = Array.from(groupsMap.entries())
     .map(([groupKey, items]) => {
       const dotColor = items[0].tile.color || (groupKey === 'metro' ? '#0f172a' : '#0284c7');
-      const countClass = `count-${Math.min(items.length, 4)}`;
+      const stackClass = `stack-${Math.min(items.length, 4)}`;
       return `
-        <div class="card-fan-section">
-          <div class="card-fan-label">
+        <div class="card-stack-wrap">
+          <div class="card-stack-label">
             <span class="card-fan-dot" style="background:${dotColor}"></span>
             <span>${GROUP_LABELS[groupKey] || groupKey} (${items.length})</span>
           </div>
-          <div class="card-fan-group ${countClass}">
+          <div class="card-stack ${stackClass}">
             ${items.map(renderSingleCard).join('')}
           </div>
         </div>
@@ -478,8 +485,14 @@ function renderMyDeedCards(room) {
     })
     .join('');
 
-  container.innerHTML = filterHtml + groupsHtml;
-  bindCardFilterButtons(room);
+  container.innerHTML = bannerHtml + groupsHtml;
+
+  if (el('backToMyCardsBtn')) {
+    el('backToMyCardsBtn').addEventListener('click', () => {
+      inspectedPlayerId = null;
+      renderGame(room);
+    });
+  }
 
   container.querySelectorAll('[data-card-tile]').forEach((card) => {
     card.addEventListener('click', (e) => {
@@ -491,8 +504,7 @@ function renderMyDeedCards(room) {
   container.querySelectorAll('[data-build-tile]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      const tileId = Number(btn.dataset.buildTile);
-      socket.emit('build_house', { tileId }, (res) => {
+      socket.emit('build_house', { tileId: Number(btn.dataset.buildTile) }, (res) => {
         if (res?.error) showToast(res.error);
       });
     });
@@ -501,8 +513,7 @@ function renderMyDeedCards(room) {
   container.querySelectorAll('[data-mortgage-tile]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      const tileId = Number(btn.dataset.mortgageTile);
-      socket.emit('mortgage_property', { tileId }, (res) => {
+      socket.emit('mortgage_property', { tileId: Number(btn.dataset.mortgageTile) }, (res) => {
         if (res?.error) showToast(res.error);
       });
     });
@@ -511,19 +522,9 @@ function renderMyDeedCards(room) {
   container.querySelectorAll('[data-redeem-tile]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      const tileId = Number(btn.dataset.redeemTile);
-      socket.emit('redeem_property', { tileId }, (res) => {
+      socket.emit('redeem_property', { tileId: Number(btn.dataset.redeemTile) }, (res) => {
         if (res?.error) showToast(res.error);
       });
-    });
-  });
-}
-
-function bindCardFilterButtons(room) {
-  document.querySelectorAll('[data-cfilter]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      cardsFilter = btn.dataset.cfilter;
-      renderMyDeedCards(room);
     });
   });
 }
@@ -819,13 +820,14 @@ function renderGame(room) {
             .join('')}</div>`
         : '';
 
+      const isInspected = (inspectedPlayerId || mySocketId) === p.id;
       return `
-        <div class="player-row ${idx === room.currentTurnIndex ? 'active-turn' : ''} ${p.bankrupt ? 'bankrupt' : ''}" style="flex-direction:column; align-items:stretch;">
+        <div class="player-row ${idx === room.currentTurnIndex ? 'active-turn' : ''} ${isInspected ? 'inspecting-player' : ''} ${p.bankrupt ? 'bankrupt' : ''}" data-inspect-player="${p.id}" style="flex-direction:column; align-items:stretch;" title="Kartlarına baxmaq üçün kliklə">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
             <div>
               <span>${p.token}</span>
               <strong style="color:${p.color}">${p.nickname}</strong>
-              ${p.id === mySocketId ? '<span class="muted">(Sən)</span>' : ''}
+              ${p.id === mySocketId ? '<span class="muted">(Sən)</span>' : '<span class="muted">👁️</span>'}
               ${p.inJail ? '🚔' : ''}
               <div class="muted">${tileName} · ${ownedTiles.length} kart</div>
             </div>
@@ -836,6 +838,17 @@ function renderGame(room) {
       `;
     })
     .join('');
+
+  el('gamePlayersList').querySelectorAll('[data-inspect-player]').forEach((row) => {
+    row.addEventListener('click', () => {
+      const pid = row.dataset.inspectPlayer;
+      inspectedPlayerId = pid === mySocketId ? null : pid;
+      // Kartlar tabına keç
+      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === 'cards'));
+      document.querySelectorAll('.tab-content').forEach((c) => c.classList.toggle('hidden', c.id !== 'tab-cards'));
+      renderGame(room);
+    });
+  });
 
   // Sağ panel: Mənim Kartlarım
   renderMyDeedCards(room);
@@ -980,34 +993,239 @@ if (el('useJailFreeBtn')) {
   });
 }
 
-// --- EVENT HANDLERS ---
-const savedNick = localStorage.getItem('baku_monopoly_nick');
-if (savedNick) el('nicknameInput').value = savedNick;
+// --- AUTH & LOGIN FLOW ---
+let regMethod = 'phone'; // 'phone' | 'email'
+const AUTH_TOKEN_KEY = 'baku_monopoly_token';
 
-function doLogin() {
-  const nickname = el('nicknameInput').value.trim();
-  socket.emit('register_nickname', { nickname }, (res) => {
+function enterLobbyWithUser(user) {
+  socket.emit('register_nickname', { nickname: user.nickname }, (res) => {
     if (res?.error) return showToast(res.error);
     myNickname = res.nickname;
     mySocketId = res.socketId;
-    localStorage.setItem('baku_monopoly_nick', myNickname);
     el('myNicknameLabel').textContent = myNickname;
+
+    if (user.avatar && el('myAvatarImg')) {
+      el('myAvatarImg').src = user.avatar;
+      el('myAvatarImg').classList.remove('hidden');
+      el('myAvatarIcon')?.classList.add('hidden');
+    } else {
+      el('myAvatarImg')?.classList.add('hidden');
+      el('myAvatarIcon')?.classList.remove('hidden');
+    }
+
     showScreen('lobby');
 
     if (autoJoinRoomCode) {
       const code = autoJoinRoomCode;
       autoJoinRoomCode = '';
-      socket.emit('join_room', { code }, (jRes) => {
-        if (jRes?.error) showToast(jRes.error);
-      });
+      attemptJoinRoom(code);
     }
   });
 }
 
-el('enterBtn').addEventListener('click', doLogin);
-el('nicknameInput').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') doLogin();
+// Daxil ol / Qeydiyyat tabları
+if (el('authTabLogin') && el('authTabRegister')) {
+  el('authTabLogin').addEventListener('click', () => {
+    el('authTabLogin').classList.add('active');
+    el('authTabRegister').classList.remove('active');
+    el('loginFormBox').classList.remove('hidden');
+    el('registerFormBox').classList.add('hidden');
+  });
+
+  el('authTabRegister').addEventListener('click', () => {
+    el('authTabRegister').classList.add('active');
+    el('authTabLogin').classList.remove('active');
+    el('registerFormBox').classList.remove('hidden');
+    el('loginFormBox').classList.add('hidden');
+  });
+}
+
+// Qeydiyyat üsulu: Nömrə ilə / Gmail ilə
+if (el('regMethodPhone') && el('regMethodGmail')) {
+  el('regMethodPhone').addEventListener('click', () => {
+    regMethod = 'phone';
+    el('regMethodPhone').classList.add('active');
+    el('regMethodGmail').classList.remove('active');
+    el('regIdentifier').type = 'tel';
+    el('regIdentifier').placeholder = 'Telefon nömrəsi (+994501234567)';
+  });
+
+  el('regMethodGmail').addEventListener('click', () => {
+    regMethod = 'email';
+    el('regMethodGmail').classList.add('active');
+    el('regMethodPhone').classList.remove('active');
+    el('regIdentifier').type = 'email';
+    el('regIdentifier').placeholder = 'Gmail ünvanı (ad@gmail.com)';
+  });
+}
+
+// Lokal Daxil ol
+async function submitLogin() {
+  const identifier = el('loginIdentifier').value.trim();
+  const password = el('loginPassword').value;
+  if (!identifier || !password) return showToast('Nömrə/Gmail və parolu daxil edin.');
+
+  try {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier, password }),
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) return showToast(data.error || 'Giriş xətası.');
+    localStorage.setItem(AUTH_TOKEN_KEY, data.token);
+    enterLobbyWithUser(data.user);
+  } catch {
+    showToast('Serverlə əlaqə xətası.');
+  }
+}
+
+if (el('loginSubmitBtn')) el('loginSubmitBtn').addEventListener('click', submitLogin);
+if (el('loginPassword')) {
+  el('loginPassword').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') submitLogin();
+  });
+}
+
+// Lokal Qeydiyyat (Nömrə və ya Gmail)
+async function submitRegister() {
+  const nickname = el('regNickname').value.trim();
+  const identifier = el('regIdentifier').value.trim();
+  const password = el('regPassword').value;
+
+  try {
+    const res = await fetch('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ method: regMethod, identifier, nickname, password }),
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) return showToast(data.error || 'Qeydiyyat xətası.');
+    localStorage.setItem(AUTH_TOKEN_KEY, data.token);
+    showToast('✅ Qeydiyyat tamamlandı!');
+    enterLobbyWithUser(data.user);
+  } catch {
+    showToast('Serverlə əlaqə xətası.');
+  }
+}
+
+if (el('registerSubmitBtn')) el('registerSubmitBtn').addEventListener('click', submitRegister);
+if (el('regPassword')) {
+  el('regPassword').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') submitRegister();
+  });
+}
+
+// Google / Gmail 1-klik inteqrasiya
+async function handleGoogleCredential(response) {
+  try {
+    const res = await fetch('/api/auth/google', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential: response.credential }),
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) return showToast(data.error || 'Google girişi alınmadı.');
+    localStorage.setItem(AUTH_TOKEN_KEY, data.token);
+    showToast(`✅ Gmail ilə xoş gəldin, ${data.user.nickname}!`);
+    enterLobbyWithUser(data.user);
+  } catch {
+    showToast('Google girişi zamanı xəta baş verdi.');
+  }
+}
+
+async function initGoogleAuth() {
+  try {
+    const res = await fetch('/api/auth/config');
+    const cfg = await res.json();
+    if (cfg?.googleClientId && window.google?.accounts?.id) {
+      window.google.accounts.id.initialize({
+        client_id: cfg.googleClientId,
+        callback: handleGoogleCredential,
+      });
+      window.google.accounts.id.renderButton(el('googleSignInDiv'), {
+        theme: 'filled_black',
+        size: 'large',
+        text: 'continue_with',
+        shape: 'pill',
+        width: 320,
+      });
+      el('googleFallbackBtn')?.classList.add('hidden');
+    } else {
+      el('googleFallbackBtn')?.classList.remove('hidden');
+    }
+  } catch {
+    el('googleFallbackBtn')?.classList.remove('hidden');
+  }
+}
+
+if (el('googleFallbackBtn')) {
+  el('googleFallbackBtn').addEventListener('click', () => {
+    showToast('Google 1-klik üçün Render-də GOOGLE_CLIENT_ID əlavə edilməlidir (və ya yuxarıda Gmail ilə qeydiyyatdan keç).');
+  });
+}
+
+window.addEventListener('load', () => {
+  initGoogleAuth();
 });
+
+// Avtomatik sessiya bərpası
+(async function restoreSession() {
+  const token = localStorage.getItem(AUTH_TOKEN_KEY);
+  if (!token) return;
+  try {
+    const res = await fetch('/api/auth/me', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) {
+      localStorage.removeItem(AUTH_TOKEN_KEY);
+      return;
+    }
+    const data = await res.json();
+    if (data?.user) {
+      enterLobbyWithUser(data.user);
+    }
+  } catch {
+    // ignore
+  }
+})();
+
+// Qonaq girişi
+if (el('showGuestBtn')) {
+  el('showGuestBtn').addEventListener('click', () => {
+    el('guestBox').classList.toggle('hidden');
+    el('nicknameInput').focus();
+  });
+}
+
+const savedNick = localStorage.getItem('baku_monopoly_nick');
+if (savedNick && el('nicknameInput')) el('nicknameInput').value = savedNick;
+
+function doGuestLogin() {
+  const nickname = el('nicknameInput').value.trim();
+  if (nickname.length < 2) return showToast('Nickname ən azı 2 hərf olmalıdır.');
+  localStorage.setItem('baku_monopoly_nick', nickname);
+  enterLobbyWithUser({ nickname, avatar: null });
+}
+
+if (el('enterBtn')) el('enterBtn').addEventListener('click', doGuestLogin);
+if (el('nicknameInput')) {
+  el('nicknameInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') doGuestLogin();
+  });
+}
+
+// Çıxış (Logout)
+if (el('logoutBtn')) {
+  el('logoutBtn').addEventListener('click', () => {
+    localStorage.removeItem(AUTH_TOKEN_KEY);
+    socket.emit('leave_room');
+    currentRoom = null;
+    myNickname = '';
+    showScreen('login');
+    showToast('Hesabdan çıxış edildi.');
+  });
+}
 
 function attemptJoinRoom(code, password = '', fromInvite = false) {
   socket.emit('join_room', { code, password, fromInvite }, (res) => {

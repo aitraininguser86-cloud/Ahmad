@@ -7,6 +7,7 @@
   <title>Bakı Manapoli 3D — Onlayn</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="stylesheet" href="/styles.css" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
   <div id="toast" class="toast hidden"></div>
@@ -174,15 +175,55 @@
     </div>
   </div>
 
-  <!-- 1. GİRİŞ EKRANI -->
+  <!-- 1. GİRİŞ VƏ QEYDİYYAT EKRANI -->
   <section id="loginScreen" class="screen center-screen">
-    <div class="hero-card">
+    <div class="hero-card auth-card">
       <div class="logo-badge">🔥 BAKI MANAPOLİ 3D</div>
       <h1>Bakı küçələrində imperiyanı qur!</h1>
-      <p class="subtitle">Dostlarını nickname və ya otaq kodu ilə dəvət et, 3D lövhədə onlayn oyna.</p>
-      <div class="input-group">
-        <input id="nicknameInput" type="text" maxlength="18" placeholder="Nickname yaz (məs: Gulehmed)" autocomplete="off" />
-        <button id="enterBtn" class="btn btn-primary">Daxil ol</button>
+      <p class="subtitle">Hesabınla daxil ol və ya qeydiyyatdan keç</p>
+
+      <!-- Daxil ol / Qeydiyyat Tabları -->
+      <div class="auth-tabs">
+        <button id="authTabLogin" type="button" class="auth-tab active">🔑 Daxil ol</button>
+        <button id="authTabRegister" type="button" class="auth-tab">✨ Qeydiyyat</button>
+      </div>
+
+      <!-- DAXİL OL FORMU -->
+      <div id="loginFormBox" class="auth-form">
+        <input id="loginIdentifier" type="text" placeholder="Telefon nömrəsi (+994...) və ya Gmail" autocomplete="username" />
+        <input id="loginPassword" type="password" placeholder="Parol" autocomplete="current-password" />
+        <button id="loginSubmitBtn" type="button" class="btn btn-primary btn-full">Daxil ol</button>
+      </div>
+
+      <!-- QEYDİYYAT FORMU -->
+      <div id="registerFormBox" class="auth-form hidden">
+        <div class="method-switch">
+          <button id="regMethodPhone" type="button" class="method-btn active">📱 Nömrə ilə</button>
+          <button id="regMethodGmail" type="button" class="method-btn">📧 Gmail ilə</button>
+        </div>
+        <input id="regNickname" type="text" maxlength="18" placeholder="Oyun içi Nickname (məs: Gulehmed)" autocomplete="off" />
+        <input id="regIdentifier" type="tel" placeholder="Telefon nömrəsi (+994501234567)" autocomplete="tel" />
+        <input id="regPassword" type="password" placeholder="Parol (ən azı 4 simvol)" autocomplete="new-password" />
+        <button id="registerSubmitBtn" type="button" class="btn btn-success btn-full">Qeydiyyatdan keç</button>
+      </div>
+
+      <div class="divider"><span>və ya Gmail hesabı ilə 1 kliklə</span></div>
+
+      <!-- Real Google / Gmail Sign-In düyməsi -->
+      <div id="googleBtnWrap" class="google-btn-wrap">
+        <div id="googleSignInDiv"></div>
+        <button id="googleFallbackBtn" type="button" class="btn btn-google btn-full hidden">
+          <span class="g-logo">G</span> Google (Gmail) ilə davam et
+        </button>
+      </div>
+
+      <!-- Sürətli Qonaq girişi -->
+      <div class="guest-toggle-wrap">
+        <button id="showGuestBtn" type="button" class="link-btn">⚡ Qeydiyyatsız qonaq kimi gir</button>
+        <div id="guestBox" class="input-group mt-12 hidden">
+          <input id="nicknameInput" type="text" maxlength="18" placeholder="Qonaq nickname" autocomplete="off" />
+          <button id="enterBtn" type="button" class="btn btn-secondary">Gir</button>
+        </div>
       </div>
     </div>
   </section>
@@ -193,7 +234,12 @@
       <div class="brand">🔥 <strong>Bakı Manapoli 3D</strong></div>
       <div class="top-right">
         <button id="lobbyRulesBtn" type="button" class="btn btn-ghost btn-sm">📖 Qaydalar</button>
-        <div class="user-pill">👤 <span id="myNicknameLabel"></span></div>
+        <div class="user-pill">
+          <img id="myAvatarImg" class="user-avatar hidden" alt="" />
+          <span id="myAvatarIcon">👤</span>
+          <span id="myNicknameLabel"></span>
+        </div>
+        <button id="logoutBtn" type="button" class="btn btn-danger btn-sm">Çıxış</button>
       </div>
     </header>
 
