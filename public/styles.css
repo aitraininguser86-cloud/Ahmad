@@ -417,50 +417,62 @@ input:focus {
   border: 3px solid transparent;
 }
 
+/* Sahibin adı yaşıl polyada (hər ərazinin iç kənarında) böyük 3D etiket kimi */
 .tile-owner-tag {
-  font-size: clamp(6px, 0.72vw, 9.5px);
+  position: absolute;
+  z-index: 26;
+  pointer-events: none;
+  font-size: clamp(8.5px, 0.98vw, 12px);
   font-weight: 900;
   color: #ffffff;
   text-align: center;
-  padding: 1px 4px;
-  border-radius: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
   letter-spacing: 0.02em;
-  line-height: 1.1;
-  text-shadow:
-    0 1px 0 rgba(0, 0, 0, 0.85),
-    0 2px 3px rgba(0, 0, 0, 0.65),
-    0 0 6px rgba(255, 255, 255, 0.35);
+  line-height: 1.15;
+  box-shadow:
+    0 3px 0 rgba(0, 0, 0, 0.4),
+    0 5px 10px rgba(0, 0, 0, 0.45);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
   animation: owner3DVibe 2.2s ease-in-out infinite;
 }
 
-.tile-owner-tag.on-color-bar {
-  background: transparent !important;
-  padding: 0 2px;
+.tile.side-bottom .tile-owner-tag {
+  bottom: calc(100% + 5px);
+  left: 50%;
+  --tx: -50%;
+  --ty: 0px;
+}
+
+.tile.side-top .tile-owner-tag {
+  top: calc(100% + 5px);
+  left: 50%;
+  --tx: -50%;
+  --ty: 0px;
+}
+
+.tile.side-left .tile-owner-tag {
+  left: calc(100% + 5px);
+  top: 50%;
+  --tx: 0px;
+  --ty: -50%;
+}
+
+.tile.side-right .tile-owner-tag {
+  right: calc(100% + 5px);
+  top: 50%;
+  --tx: 0px;
+  --ty: -50%;
 }
 
 @keyframes owner3DVibe {
   0%, 100% {
-    transform: translateY(0px) scale(1);
-    text-shadow:
-      0 1px 0 rgba(0, 0, 0, 0.85),
-      0 2px 3px rgba(0, 0, 0, 0.6);
-  }
-  25% {
-    transform: translateY(-1px) translateX(0.4px) scale(1.04);
-    text-shadow:
-      0 2px 0 rgba(0, 0, 0, 0.9),
-      0 3px 5px rgba(0, 0, 0, 0.7),
-      0 0 7px rgba(255, 255, 255, 0.5);
+    transform: translate(var(--tx, 0px), var(--ty, 0px)) scale(1);
   }
   50% {
-    transform: translateY(0px) translateX(-0.4px) scale(1.01);
-  }
-  75% {
-    transform: translateY(-0.8px) translateX(0.3px) scale(1.03);
+    transform: translate(var(--tx, 0px), calc(var(--ty, 0px) - 2px)) scale(1.05);
   }
 }
 
@@ -586,10 +598,10 @@ input:focus {
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding: clamp(10px, 2vw, 22px);
+  padding: clamp(22px, 3vw, 36px);
   gap: 10px;
   position: relative;
-  z-index: 20;
+  z-index: 15;
   border: 2px solid #1e293b;
 }
 

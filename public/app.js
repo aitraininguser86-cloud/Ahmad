@@ -137,7 +137,17 @@ function buildBoardTilesOnce() {
     const { row, col } = getTileGridPos(tile.id);
     const div = document.createElement('div');
     div.className = 'tile';
-    if ([0, 10, 20, 30].includes(tile.id)) div.classList.add('corner');
+    if ([0, 10, 20, 30].includes(tile.id)) {
+      div.classList.add('corner');
+    } else if (tile.id > 0 && tile.id < 10) {
+      div.classList.add('side-bottom');
+    } else if (tile.id > 10 && tile.id < 20) {
+      div.classList.add('side-left');
+    } else if (tile.id > 20 && tile.id < 30) {
+      div.classList.add('side-top');
+    } else if (tile.id > 30 && tile.id < 40) {
+      div.classList.add('side-right');
+    }
     div.style.gridRow = row;
     div.style.gridColumn = col;
     div.dataset.tileId = tile.id;
@@ -146,10 +156,11 @@ function buildBoardTilesOnce() {
 
     div.innerHTML = `
       <div class="tile-owner-bar" id="owner-${tile.id}"></div>
+      <div class="tile-owner-tag hidden" id="ownertag-${tile.id}"></div>
       ${
         tile.color
-          ? `<div class="tile-color" style="background:${tile.color}"><span class="tile-owner-tag on-color-bar hidden" id="ownertag-${tile.id}"></span><span class="tile-houses" id="houses-${tile.id}"></span></div>`
-          : `<div class="tile-owner-tag hidden" id="ownertag-${tile.id}"></div><div class="tile-houses" id="houses-${tile.id}"></div>`
+          ? `<div class="tile-color" style="background:${tile.color}"><span class="tile-houses" id="houses-${tile.id}"></span></div>`
+          : `<div class="tile-houses" id="houses-${tile.id}"></div>`
       }
       ${icon ? `<div class="tile-icon">${icon}</div>` : ''}
       <div class="tile-name">${tile.name}</div>
