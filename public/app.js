@@ -1015,6 +1015,11 @@ function enterLobbyWithUser(user) {
 
     showScreen('lobby');
 
+    if (res.restoredRoomCode) {
+      showToast(`🔄 ${res.restoredRoomCode} otağına yenidən qoşuldun!`);
+      return;
+    }
+
     if (autoJoinRoomCode) {
       const code = autoJoinRoomCode;
       autoJoinRoomCode = '';

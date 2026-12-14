@@ -1566,11 +1566,189 @@ input:focus {
     grid-template-columns: 1fr;
   }
   .board-3d-wrapper.view-3d {
-    transform: rotateX(14deg) scale(0.98);
+    transform: rotateX(10deg) scale(0.99);
   }
   .board-center {
-    padding: 8px;
+    padding: 12px 10px;
     gap: 6px;
   }
-  .btn { padding: 7px 10px; font-size: 0.8rem; }
+}
+
+/* Mobil telefonlar üçün xüsusi kompakt və iri şriftli görünüş */
+@media (max-width: 640px) {
+  body {
+    font-size: 16px;
+  }
+
+  .screen {
+    padding: 6px;
+  }
+
+  .top-bar {
+    padding: 8px 10px;
+    margin-bottom: 8px;
+    border-radius: 12px;
+    gap: 6px;
+  }
+
+  .brand {
+    font-size: 0.95rem;
+  }
+
+  .user-pill, .code-chip, .turn-chip, .pot-chip {
+    font-size: 0.85rem;
+    padding: 5px 10px;
+  }
+
+  .table-stage {
+    padding: 2px 0 6px;
+    gap: 8px;
+  }
+
+  .board {
+    border-width: 3px;
+    border-radius: 8px;
+  }
+
+  .board-3d-wrapper.view-3d {
+    transform: none;
+  }
+
+  .tile {
+    padding: 1px;
+  }
+
+  .tile-name {
+    font-size: 7.5px;
+    line-height: 1.05;
+  }
+
+  .tile-price {
+    font-size: 7px;
+  }
+
+  .tile-owner-tag {
+    font-size: 8.5px;
+    padding: 1px 5px;
+  }
+
+  .board-center {
+    padding: 8px 6px;
+    gap: 5px;
+  }
+
+  .card-deck {
+    width: 48px;
+    height: 36px;
+    font-size: 6.5px;
+  }
+
+  .monopoly-banner {
+    padding: 4px 10px;
+    border-width: 2px;
+  }
+
+  .banner-main {
+    font-size: 12px;
+  }
+
+  .center-feed-box {
+    padding: 8px 10px;
+    gap: 4px;
+  }
+
+  .last-event-main {
+    font-size: 12.5px;
+  }
+
+  .recent-event-line {
+    font-size: 11px;
+  }
+
+  .die-3d {
+    width: 38px;
+    height: 38px;
+    padding: 5px;
+  }
+
+  .hud-controls-bar {
+    padding: 10px;
+    border-radius: 12px;
+  }
+
+  .action-controls {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .action-controls .btn {
+    width: 100%;
+    min-height: 44px;
+    font-size: 0.95rem;
+    padding: 10px 8px;
+  }
+
+  .panel, .compact-panel {
+    padding: 12px;
+    border-radius: 14px;
+  }
+
+  .section-title {
+    font-size: 1rem;
+  }
+
+  .player-row {
+    padding: 10px 12px;
+    font-size: 0.96rem;
+  }
+
+  .player-money {
+    font-size: 1.05rem;
+  }
+
+  .muted {
+    font-size: 0.88rem;
+  }
+
+  .mini-prop-tag {
+    font-size: 0.78rem;
+    padding: 3px 7px;
+  }
+
+  .tab-btn {
+    font-size: 0.9rem;
+    padding: 10px 6px;
+  }
+
+  .deed-cards-grid {
+    gap: 12px;
+    justify-content: center;
+  }
+
+  .deed-card-head {
+    font-size: 0.9rem;
+  }
+
+  .deed-card-body {
+    font-size: 0.84rem;
+  }
+
+  .log-item, .chat-messages {
+    font-size: 0.94rem;
+  }
+
+  .trade-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .create-room-options {
+    grid-template-columns: 1fr;
+  }
+
+  input, .trade-select {
+    font-size: 1rem;
+    padding: 11px 12px;
+  }
 }

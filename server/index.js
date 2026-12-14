@@ -77,6 +77,7 @@ app.get('/api/auth/me', (req, res) => {
 
 const onlineUsers = new Map(); // socketId -> { socketId, nickname, roomCode }
 const rooms = new Map(); // roomCode -> roomState
+const disconnectTimers = new Map(); // `${roomCode}:${nickname.toLowerCase()}` -> timeoutId
 
 function generateRoomCode() {
   for (let i = 0; i < 50; i++) {
@@ -113,7 +114,56 @@ function broadcastRoom(room) {
   broadcastRoomsList();
 }
 
-function leaveCurrentRoom(socket) {
+function rebindPlayerSocket(room, player, oldId, newSocketId) {
+  player.id = newSocketId;
+  player.disconnected = false;
+  if (room.hostId === oldId) room.hostId = newSocketId;
+  for (const prop of Object.values(room.properties)) {
+    if (prop.ownerId === oldId) prop.ownerId = newSocketId;
+  }
+  if (room.pendingDebt) {
+    if (room.pendingDebt.debtorId === oldId) room.pendingDebt.debtorId = newSocketId;
+    if (room.pendingDebt.creditorId === oldId) room.pendingDebt.creditorId = newSocketId;
+  }
+  if (room.pendingTrade) {
+    if (room.pendingTrade.fromId === oldId) room.pendingTrade.fromId = newSocketId;
+    if (room.pendingTrade.toId === oldId) room.pendingTrade.toId = newSocketId;
+  }
+  if (room.winnerId === oldId) room.winnerId = newSocketId;
+}
+
+function finalizePlayerRemoval(roomCode, playerId, nickname) {
+  const room = rooms.get(roomCode);
+  if (!room) return;
+
+  const player = room.players.find((p) => p.id === playerId);
+  if (!player || !player.disconnected) return;
+
+  if (room.status === 'lobby') {
+    room.players = room.players.filter((p) => p.id !== playerId);
+    addLog(room, `👋 ${nickname} otaqdan çıxdı.`);
+
+    const humanPlayers = room.players.filter((p) => !p.isBot);
+    if (humanPlayers.length === 0) {
+      rooms.delete(roomCode);
+      broadcastRoomsList();
+      return;
+    }
+    if (room.hostId === playerId) {
+      room.hostId = humanPlayers[0].id;
+    }
+    broadcastRoom(room);
+  } else if (room.status === 'playing' && !player.bankrupt) {
+    player.isBot = true;
+    player.disconnected = false;
+    player.nickname = `${player.nickname} (Bot)`;
+    addLog(room, `🤖 ${nickname} uzun müddət qayıtmadı — oyunu bot davam etdirir.`);
+    broadcastRoom(room);
+    maybeRunBotTurn(room);
+  }
+}
+
+function leaveCurrentRoom(socket, isExplicitLeave = true) {
   const user = onlineUsers.get(socket.id);
   if (!user || !user.roomCode) return;
 
@@ -124,31 +174,28 @@ function leaveCurrentRoom(socket) {
 
   if (!room) return;
 
-  if (room.status === 'lobby') {
-    room.players = room.players.filter((p) => p.id !== socket.id);
-    addLog(room, `👋 ${user.nickname} otaqdan çıxdı.`);
+  const player = room.players.find((p) => p.id === socket.id);
+  if (!player) return;
 
-    const humanPlayers = room.players.filter((p) => !p.isBot);
-    if (humanPlayers.length === 0) {
-      rooms.delete(oldCode);
-      broadcastRoomsList();
-      return;
-    }
-    if (room.hostId === socket.id) {
-      room.hostId = humanPlayers[0].id;
-    }
-    broadcastRoom(room);
-  } else if (room.status === 'playing') {
-    const player = room.players.find((p) => p.id === socket.id);
-    if (player && !player.bankrupt) {
-      // Oyundan çıxan oyunçunu avtomatik bota çeviririk ki oyun pozulmasın
-      player.isBot = true;
-      player.nickname = `${player.nickname} (Bot)`;
-      addLog(room, `🤖 ${user.nickname} ayrıldı — oyunu bot davam etdirir.`);
-      broadcastRoom(room);
-      maybeRunBotTurn(room);
-    }
+  const timerKey = `${oldCode}:${user.nickname.toLowerCase()}`;
+  if (disconnectTimers.has(timerKey)) {
+    clearTimeout(disconnectTimers.get(timerKey));
+    disconnectTimers.delete(timerKey);
   }
+
+  // Səhifə yenilənəndə (F5) 35 saniyə gözləyirik ki, oyunçu öz otağına qayıtsın!
+  if (!isExplicitLeave) {
+    player.disconnected = true;
+    const timer = setTimeout(() => {
+      disconnectTimers.delete(timerKey);
+      finalizePlayerRemoval(oldCode, player.id, user.nickname);
+    }, 35000);
+    disconnectTimers.set(timerKey, timer);
+    return;
+  }
+
+  player.disconnected = true;
+  finalizePlayerRemoval(oldCode, player.id, user.nickname);
 }
 
 function maybeRunBotTurn(room) {
@@ -230,15 +277,38 @@ io.on('connection', (socket) => {
     }
 
     const existing = onlineUsers.get(socket.id);
+    let restoredRoomCode = existing?.roomCode || null;
+
+    // Əgər bu nickname-li oyunçu yeniləmə (F5) edib geri qayıdıbsa, öz otağına bərpa et!
+    if (!restoredRoomCode) {
+      for (const room of rooms.values()) {
+        const match = room.players.find(
+          (p) => !p.isBot && p.nickname.toLowerCase() === clean.toLowerCase() && p.disconnected
+        );
+        if (match) {
+          const timerKey = `${room.code}:${clean.toLowerCase()}`;
+          if (disconnectTimers.has(timerKey)) {
+            clearTimeout(disconnectTimers.get(timerKey));
+            disconnectTimers.delete(timerKey);
+          }
+          rebindPlayerSocket(room, match, match.id, socket.id);
+          restoredRoomCode = room.code;
+          socket.join(room.code);
+          broadcastRoom(room);
+          break;
+        }
+      }
+    }
+
     onlineUsers.set(socket.id, {
       socketId: socket.id,
       nickname: clean,
-      roomCode: existing?.roomCode || null,
+      roomCode: restoredRoomCode,
     });
 
     broadcastOnlineUsers();
     broadcastRoomsList();
-    cb({ ok: true, nickname: clean, socketId: socket.id });
+    cb({ ok: true, nickname: clean, socketId: socket.id, restoredRoomCode });
   });
 
   socket.on('create_room', (options = {}, cb = () => {}) => {
@@ -522,12 +592,12 @@ io.on('connection', (socket) => {
   });
 
   socket.on('leave_room', () => {
-    leaveCurrentRoom(socket);
+    leaveCurrentRoom(socket, true);
     broadcastOnlineUsers();
   });
 
   socket.on('disconnect', () => {
-    leaveCurrentRoom(socket);
+    leaveCurrentRoom(socket, false);
     onlineUsers.delete(socket.id);
     broadcastOnlineUsers();
   });
