@@ -11,10 +11,45 @@ let is3DView = true;
 let cardsFilter = 'mine'; // 'mine' | 'all'
 let lastRenderedDiceKey = '';
 let lastTopLogText = '';
+let lastShownCardId = '';
+
+function openGiftBoxPrompt(cardType) {
+  const modal = el('giftCardModal');
+  const box = el('giftCardBox');
+  const isChest = cardType === 'chest';
+
+  box.classList.toggle('type-chest', isChest);
+  el('giftBadge').textContent = isChest ? '🎁 İCMA SANDIĞI' : '❓ ŞANS KARTI';
+  el('giftEmoji').textContent = isChest ? '🎁' : '🎁';
+  el('giftTapHint').textContent = isChest
+    ? 'İcma Sandığını açmaq üçün qutuya kliklə!'
+    : 'Şans kartını açmaq üçün hədiyyə qutusuna kliklə!';
+
+  el('giftBoxClickArea').classList.remove('hidden');
+  el('giftRevealArea').classList.add('hidden');
+  modal.classList.remove('hidden');
+}
+
+function showGiftCardReveal(card) {
+  const modal = el('giftCardModal');
+  const box = el('giftCardBox');
+  const isChest = card.type === 'chest';
+
+  box.classList.toggle('type-chest', isChest);
+  el('giftBadge').textContent = isChest ? '🎁 İCMA SANDIĞI AÇILDI!' : '✨ ŞANS KARTI AÇILDI!';
+  el('giftPlayerName').textContent = `👤 ${card.playerNickname}`;
+  el('giftCardText').textContent = card.text;
+
+  el('giftBoxClickArea').classList.add('hidden');
+  el('giftRevealArea').classList.remove('hidden');
+  modal.classList.remove('hidden');
+}
 
 function triggerJailOverlay(message) {
   const overlay = el('jailOverlay');
-  el('jailOverlayText').textContent = message.replace('🚔 ', '');
+  if (!overlay) return;
+  const sub = el('jailOverlayText');
+  if (sub) sub.textContent = message.replace('🚔 ', '');
   overlay.classList.remove('hidden');
   overlay.style.animation = 'none';
   void overlay.offsetWidth;
@@ -102,7 +137,17 @@ function buildBoardTilesOnce() {
     const { row, col } = getTileGridPos(tile.id);
     const div = document.createElement('div');
     div.className = 'tile';
-    if ([0, 10, 20, 30].includes(tile.id)) div.classList.add('corner');
+    if ([0, 10, 20, 30].includes(tile.id)) {
+      div.classList.add('corner');
+    } else if (tile.id > 0 && tile.id < 10) {
+      div.classList.add('side-bottom');
+    } else if (tile.id > 10 && tile.id < 20) {
+      div.classList.add('side-left');
+    } else if (tile.id > 20 && tile.id < 30) {
+      div.classList.add('side-top');
+    } else if (tile.id > 30 && tile.id < 40) {
+      div.classList.add('side-right');
+    }
     div.style.gridRow = row;
     div.style.gridColumn = col;
     div.dataset.tileId = tile.id;
@@ -111,6 +156,7 @@ function buildBoardTilesOnce() {
 
     div.innerHTML = `
       <div class="tile-owner-bar" id="owner-${tile.id}"></div>
+      <div class="tile-owner-tag hidden" id="ownertag-${tile.id}"></div>
       ${
         tile.color
           ? `<div class="tile-color" style="background:${tile.color}"><span class="tile-houses" id="houses-${tile.id}"></span></div>`
@@ -118,7 +164,6 @@ function buildBoardTilesOnce() {
       }
       ${icon ? `<div class="tile-icon">${icon}</div>` : ''}
       <div class="tile-name">${tile.name}</div>
-      <div class="tile-owner-tag hidden" id="ownertag-${tile.id}"></div>
       ${tile.price ? `<div class="tile-price">${tile.price} ₼</div>` : ''}
       ${tile.amount ? `<div class="tile-price">-${tile.amount} ₼</div>` : ''}
       <div class="tile-tokens" id="tokens-${tile.id}"></div>
@@ -371,15 +416,19 @@ function renderGame(room) {
 
   // Böyük mərkəzi məlumatlandırma xanası (son 4 hadisə)
   const topLog = room.logs[0] || '🎲 Oyun başladı! Zər atmaq üçün düyməyə bas.';
-  el('lastEventBanner').textContent = topLog;
-  el('recentEventsList').innerHTML = room.logs
-    .slice(1, 4)
-    .map((l) => `<div class="recent-event-line">${l}</div>`)
-    .join('');
+  if (el('lastEventBanner')) el('lastEventBanner').textContent = topLog;
+  if (el('recentEventsList')) {
+    el('recentEventsList').innerHTML = room.logs
+      .slice(1, 4)
+      .map((l) => `<div class="recent-event-line">${l}</div>`)
+      .join('');
+  }
 
   const feedBox = el('centerFeedBox');
-  feedBox.classList.toggle('highlight-build', topLog.startsWith('🏗️'));
-  feedBox.classList.toggle('highlight-jail', topLog.startsWith('🚔'));
+  if (feedBox) {
+    feedBox.classList.toggle('highlight-build', topLog.startsWith('🏗️'));
+    feedBox.classList.toggle('highlight-jail', topLog.startsWith('🚔'));
+  }
 
   // Yeni həbsxana hadisəsi baş veribsə 3 saniyəlik türmə ekranı göstər
   if (topLog !== lastTopLogText) {
@@ -434,6 +483,28 @@ function renderGame(room) {
 
   // Düymələr
   el('rollBtn').classList.toggle('hidden', !(isMyTurn && room.turnPhase === 'roll'));
+
+  const showDrawCard = isMyTurn && room.turnPhase === 'draw_card' && Boolean(room.pendingCardType);
+  const drawBtn = el('drawCardBtn');
+  if (drawBtn) {
+    drawBtn.classList.toggle('hidden', !showDrawCard);
+    if (showDrawCard) {
+      drawBtn.textContent =
+        room.pendingCardType === 'chest' ? '🎁 İcma Sandığını Aç!' : '🎁 Şans Kartını Aç!';
+    }
+  }
+
+  // Öz növbəmdə Şans / İcma Sandığına düşmüşəmsə, hədiyyə qutusunu ekrana çıxar
+  if (showDrawCard) {
+    openGiftBoxPrompt(room.pendingCardType);
+  }
+
+  // Yeni kart açılıbsa, hamıya açılan hədiyyə kartını göstər
+  if (room.lastDrawnCard && room.lastDrawnCard.id !== lastShownCardId) {
+    lastShownCardId = room.lastDrawnCard.id;
+    showGiftCardReveal(room.lastDrawnCard);
+  }
+
   el('payJailBtn').classList.toggle(
     'hidden',
     !(isMyTurn && room.turnPhase === 'roll' && currentPlayer?.inJail && currentPlayer.money >= 50)
@@ -621,6 +692,22 @@ el('exitGameBtn').addEventListener('click', leaveRoom);
 el('rollBtn').addEventListener('click', () => {
   socket.emit('roll_dice', {}, (res) => res?.error && showToast(res.error));
 });
+
+function doDrawCard() {
+  socket.emit('draw_card', {}, (res) => res?.error && showToast(res.error));
+}
+
+if (el('drawCardBtn')) {
+  el('drawCardBtn').addEventListener('click', doDrawCard);
+}
+if (el('giftBoxClickArea')) {
+  el('giftBoxClickArea').addEventListener('click', doDrawCard);
+}
+if (el('closeGiftModalBtn')) {
+  el('closeGiftModalBtn').addEventListener('click', () => {
+    el('giftCardModal').classList.add('hidden');
+  });
+}
 
 el('payJailBtn').addEventListener('click', () => {
   socket.emit('pay_jail', {}, (res) => res?.error && showToast(res.error));

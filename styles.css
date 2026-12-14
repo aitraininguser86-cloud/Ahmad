@@ -371,16 +371,18 @@ input:focus {
 }
 
 .tile-color {
-  height: 22%;
-  min-height: 9px;
-  max-height: 15px;
+  height: 24%;
+  min-height: 12px;
+  max-height: 18px;
   width: 100%;
   border-bottom: 1px solid #1e293b;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 1px;
+  gap: 3px;
+  padding: 0 2px;
+  overflow: visible;
 }
 
 .tile-icon {
@@ -415,19 +417,63 @@ input:focus {
   border: 3px solid transparent;
 }
 
+/* Sahibin adı yaşıl polyada (hər ərazinin iç kənarında) böyük 3D etiket kimi */
 .tile-owner-tag {
-  font-size: clamp(5.5px, 0.65vw, 8.5px);
-  font-weight: 800;
-  color: #fff;
+  position: absolute;
+  z-index: 26;
+  pointer-events: none;
+  font-size: clamp(8.5px, 0.98vw, 12px);
+  font-weight: 900;
+  color: #ffffff;
   text-align: center;
-  padding: 1px 3px;
-  border-radius: 3px;
-  margin: 0 1px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.6);
+  letter-spacing: 0.02em;
   line-height: 1.15;
+  box-shadow:
+    0 3px 0 rgba(0, 0, 0, 0.4),
+    0 5px 10px rgba(0, 0, 0, 0.45);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+  animation: owner3DVibe 2.2s ease-in-out infinite;
+}
+
+.tile.side-bottom .tile-owner-tag {
+  bottom: calc(100% + 5px);
+  left: 50%;
+  --tx: -50%;
+  --ty: 0px;
+}
+
+.tile.side-top .tile-owner-tag {
+  top: calc(100% + 5px);
+  left: 50%;
+  --tx: -50%;
+  --ty: 0px;
+}
+
+.tile.side-left .tile-owner-tag {
+  left: calc(100% + 5px);
+  top: 50%;
+  --tx: 0px;
+  --ty: -50%;
+}
+
+.tile.side-right .tile-owner-tag {
+  right: calc(100% + 5px);
+  top: 50%;
+  --tx: 0px;
+  --ty: -50%;
+}
+
+@keyframes owner3DVibe {
+  0%, 100% {
+    transform: translate(var(--tx, 0px), var(--ty, 0px)) scale(1);
+  }
+  50% {
+    transform: translate(var(--tx, 0px), calc(var(--ty, 0px) - 2px)) scale(1.05);
+  }
 }
 
 /* 3D Raised Houses & Hotels badge */
@@ -552,10 +598,10 @@ input:focus {
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding: clamp(10px, 2vw, 22px);
+  padding: clamp(22px, 3vw, 36px);
   gap: 10px;
   position: relative;
-  z-index: 20;
+  z-index: 15;
   border: 2px solid #1e293b;
 }
 
@@ -733,6 +779,97 @@ input:focus {
   12% { opacity: 1; transform: scale(1); }
   65% { opacity: 1; transform: scale(1); }
   100% { opacity: 0; transform: scale(0.98); }
+}
+
+/* Şans / İcma Sandığı Hədiyyə Qutusu Modalı */
+.gift-modal-card {
+  background: linear-gradient(145deg, #1e293b, #0f172a);
+  border: 3px solid #f59e0b;
+  box-shadow: 0 0 40px rgba(245, 158, 11, 0.35), 0 24px 60px rgba(0, 0, 0, 0.75);
+  max-width: 390px;
+  padding: 26px 22px;
+}
+
+.gift-modal-card.type-chest {
+  border-color: #38bdf8;
+  box-shadow: 0 0 40px rgba(56, 189, 248, 0.35), 0 24px 60px rgba(0, 0, 0, 0.75);
+}
+
+.gift-badge {
+  display: inline-block;
+  background: rgba(245, 158, 11, 0.2);
+  color: #fde68a;
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  margin-bottom: 14px;
+}
+
+.gift-box-stage {
+  cursor: pointer;
+  padding: 18px 10px;
+  border-radius: 16px;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.gift-box-stage:hover {
+  background: rgba(255, 255, 255, 0.05);
+  transform: scale(1.04);
+}
+
+.gift-emoji {
+  font-size: 5rem;
+  line-height: 1.1;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.55));
+}
+
+.gift-emoji.shaking {
+  animation: giftShake 0.9s ease-in-out infinite;
+}
+
+@keyframes giftShake {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  20% { transform: rotate(-10deg) scale(1.08); }
+  40% { transform: rotate(10deg) scale(1.1); }
+  60% { transform: rotate(-6deg) scale(1.06); }
+  80% { transform: rotate(6deg) scale(1.04); }
+}
+
+.gift-tap-hint {
+  margin-top: 12px;
+  font-weight: 700;
+  color: #fbbf24;
+  font-size: 0.98rem;
+}
+
+.gift-reveal-area {
+  animation: giftPopIn 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes giftPopIn {
+  0% { opacity: 0; transform: scale(0.75); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+.gift-player-name {
+  font-size: 0.88rem;
+  color: #94a3b8;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.gift-card-text {
+  background: #faf6eb;
+  color: #0f172a;
+  border-radius: 12px;
+  padding: 16px;
+  font-size: 1.05rem;
+  font-weight: 800;
+  line-height: 1.4;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
 }
 
 /* REAL 3D PIP DICE */
