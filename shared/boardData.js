@@ -69,5 +69,5 @@ export const CHEST_CARDS = [
   { text: '🎟️ Həbsxanadan Pulsuz Çıxış kartı qazandın!', action: 'jail_free' },
 ];
 
-export const PLAYER_COLORS = ['#EF4444', '#3B82F6', '#10B981', '#F59E0B'];
-export const PLAYER_TOKENS = ['🚗', '🎩', '🚢', '💎'];
+export const PLAYER_COLORS = ['#EF4444', '#3B82F6', '#10B981', '#F59E0B', '#A855F7', '#EC4899'];
+export const PLAYER_TOKENS = ['🚗', '🎩', '🚢', '💎', '🚀', '👑'];

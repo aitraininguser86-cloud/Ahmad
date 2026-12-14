@@ -6,6 +6,7 @@ let mySocketId = null;
 let myNickname = '';
 let currentRoom = null;
 let pendingInviteCode = null;
+let pendingPasswordRoomCode = null;
 let selectedTileId = null;
 let is3DView = true;
 let soundEnabled = true;
@@ -362,86 +363,122 @@ function renderMyDeedCards(room) {
   const curPlayer = room.players[room.currentTurnIndex];
   const isMyTurn = curPlayer?.id === mySocketId && room.status === 'playing';
 
-  const cardsHtml = listToShow
-    .map(({ tile, prop, owner }) => {
-      const headBg =
-        tile.color || (tile.type === 'metro' ? '#0f172a' : '#0284c7');
-      const isMine = prop.ownerId === mySocketId;
-      const fullSet = tile.type === 'property' && ownsFullGroupClient(room, prop.ownerId, tile.group);
+  const GROUP_LABELS = {
+    brown: 'Qəhvəyi Küçələr',
+    lightblue: 'Açıq Mavi Küçələr',
+    pink: 'Çəhrayı Küçələr',
+    orange: 'Narıncı Küçələr',
+    red: 'Qırmızı Küçələr',
+    yellow: 'Sarı Küçələr',
+    green: 'Yaşıl Küçələr',
+    darkblue: 'Tünd Göy (VIP)',
+    metro: '🚇 Bakı Metroları',
+    utility: '⚡ Kommunallar',
+  };
 
-      let currentRentText = '';
-      if (tile.type === 'property') {
-        const rentVal =
-          prop.houses > 0
-            ? tile.rent[prop.houses]
-            : fullSet
-            ? tile.rent[0] * 2
-            : tile.rent[0];
-        currentRentText = `${rentVal} ₼`;
-      } else if (tile.type === 'metro') {
-        const mCount = allOwned.filter(
-          (x) => x.prop.ownerId === prop.ownerId && x.tile.type === 'metro'
-        ).length;
-        currentRentText = `${tile.rent[Math.max(0, mCount - 1)]} ₼`;
-      } else {
-        const uCount = allOwned.filter(
-          (x) => x.prop.ownerId === prop.ownerId && x.tile.type === 'utility'
-        ).length;
-        currentRentText = uCount >= 2 ? 'Zər × 10' : 'Zər × 4';
-      }
+  // Eyni rəngli kartları qruplaşdırıb poker dəsti (fan) kimi göstəririk
+  const groupsMap = new Map();
+  for (const item of listToShow) {
+    const key = item.tile.group || item.tile.type;
+    if (!groupsMap.has(key)) groupsMap.set(key, []);
+    groupsMap.get(key).push(item);
+  }
 
-      const mVal = Math.floor(tile.price / 2);
-      const houseLabel = prop.mortgaged
-        ? '🔒 GİROVDA'
-        : tile.type === 'property'
-        ? prop.houses === 5
-          ? '🏨 Otel'
-          : prop.houses > 0
-          ? `🏠 ×${prop.houses}`
+  const renderSingleCard = ({ tile, prop, owner }) => {
+    const headBg = tile.color || (tile.type === 'metro' ? '#0f172a' : '#0284c7');
+    const isMine = prop.ownerId === mySocketId;
+    const fullSet = tile.type === 'property' && ownsFullGroupClient(room, prop.ownerId, tile.group);
+
+    let currentRentText = '';
+    if (tile.type === 'property') {
+      const rentVal =
+        prop.houses > 0
+          ? tile.rent[prop.houses]
           : fullSet
-          ? 'Tam dəst ✓'
-          : '0 ev'
-        : tile.type === 'metro'
-        ? '🚇 Metro'
-        : '⚡ Kommunal';
+          ? tile.rent[0] * 2
+          : tile.rent[0];
+      currentRentText = `${rentVal} ₼`;
+    } else if (tile.type === 'metro') {
+      const mCount = allOwned.filter(
+        (x) => x.prop.ownerId === prop.ownerId && x.tile.type === 'metro'
+      ).length;
+      currentRentText = `${tile.rent[Math.max(0, mCount - 1)]} ₼`;
+    } else {
+      const uCount = allOwned.filter(
+        (x) => x.prop.ownerId === prop.ownerId && x.tile.type === 'utility'
+      ).length;
+      currentRentText = uCount >= 2 ? 'Zər × 10' : 'Zər × 4';
+    }
 
-      const canBuildHere = isMine && isMyTurn && !prop.mortgaged && fullSet && prop.houses < 5;
-      const canMortgageHere =
-        isMine && !prop.mortgaged && (isMyTurn || room.pendingDebt?.debtorId === mySocketId);
-      const canRedeemHere = isMine && isMyTurn && prop.mortgaged;
+    const mVal = Math.floor(tile.price / 2);
+    const houseLabel = prop.mortgaged
+      ? '🔒 GİROVDA'
+      : tile.type === 'property'
+      ? prop.houses === 5
+        ? '🏨 Otel'
+        : prop.houses > 0
+        ? `🏠 ×${prop.houses}`
+        : fullSet
+        ? 'Tam dəst ✓'
+        : '0 ev'
+      : tile.type === 'metro'
+      ? '🚇 Metro'
+      : '⚡ Kommunal';
 
+    const canBuildHere = isMine && isMyTurn && !prop.mortgaged && fullSet && prop.houses < 5;
+    const canMortgageHere =
+      isMine && !prop.mortgaged && (isMyTurn || room.pendingDebt?.debtorId === mySocketId);
+    const canRedeemHere = isMine && isMyTurn && prop.mortgaged;
+
+    return `
+      <div class="deed-card ${prop.mortgaged ? 'is-mortgaged' : ''}" data-card-tile="${tile.id}">
+        <div class="deed-card-head" style="background:${headBg}">${tile.name}</div>
+        <div class="deed-card-body">
+          <div class="deed-owner-pill" style="background:${owner?.color || '#475569'}">
+            ${owner?.token || '👤'} ${owner?.nickname || 'Naməlum'}
+          </div>
+          <div class="deed-row"><span>Kirayə:</span><strong>${prop.mortgaged ? '0 ₼' : currentRentText}</strong></div>
+          <div class="deed-row"><span>Girov:</span><strong>${mVal} ₼</strong></div>
+          <div class="deed-row"><span>Status:</span><strong>${houseLabel}</strong></div>
+          ${
+            canBuildHere
+              ? `<button class="deed-build-btn" data-build-tile="${tile.id}">🏗️ ${prop.houses === 4 ? 'Otel' : 'Ev'} tik (${tile.houseCost} ₼)</button>`
+              : ''
+          }
+          ${
+            canMortgageHere
+              ? `<button class="deed-mortgage-btn" data-mortgage-tile="${tile.id}">🏦 Girov qoy (+${mVal} ₼)</button>`
+              : ''
+          }
+          ${
+            canRedeemHere
+              ? `<button class="deed-redeem-btn" data-redeem-tile="${tile.id}">🔓 Girovdan çıxar (-${mVal} ₼)</button>`
+              : ''
+          }
+        </div>
+      </div>
+    `;
+  };
+
+  const groupsHtml = Array.from(groupsMap.entries())
+    .map(([groupKey, items]) => {
+      const dotColor = items[0].tile.color || (groupKey === 'metro' ? '#0f172a' : '#0284c7');
+      const countClass = `count-${Math.min(items.length, 4)}`;
       return `
-        <div class="deed-card ${prop.mortgaged ? 'is-mortgaged' : ''}" data-card-tile="${tile.id}">
-          <div class="deed-card-head" style="background:${headBg}">${tile.name}</div>
-          <div class="deed-card-body">
-            <div class="deed-owner-pill" style="background:${owner?.color || '#475569'}">
-              ${owner?.token || '👤'} ${owner?.nickname || 'Naməlum'}
-            </div>
-            <div class="deed-row"><span>Kirayə:</span><strong>${prop.mortgaged ? '0 ₼' : currentRentText}</strong></div>
-            <div class="deed-row"><span>Girov:</span><strong>${mVal} ₼</strong></div>
-            <div class="deed-row"><span>Status:</span><strong>${houseLabel}</strong></div>
-            ${
-              canBuildHere
-                ? `<button class="deed-build-btn" data-build-tile="${tile.id}">🏗️ ${prop.houses === 4 ? 'Otel' : 'Ev'} tik (${tile.houseCost} ₼)</button>`
-                : ''
-            }
-            ${
-              canMortgageHere
-                ? `<button class="deed-mortgage-btn" data-mortgage-tile="${tile.id}">🏦 Girov qoy (+${mVal} ₼)</button>`
-                : ''
-            }
-            ${
-              canRedeemHere
-                ? `<button class="deed-redeem-btn" data-redeem-tile="${tile.id}">🔓 Girovdan çıxar (-${mVal} ₼)</button>`
-                : ''
-            }
+        <div class="card-fan-section">
+          <div class="card-fan-label">
+            <span class="card-fan-dot" style="background:${dotColor}"></span>
+            <span>${GROUP_LABELS[groupKey] || groupKey} (${items.length})</span>
+          </div>
+          <div class="card-fan-group ${countClass}">
+            ${items.map(renderSingleCard).join('')}
           </div>
         </div>
       `;
     })
     .join('');
 
-  container.innerHTML = filterHtml + cardsHtml;
+  container.innerHTML = filterHtml + groupsHtml;
   bindCardFilterButtons(room);
 
   container.querySelectorAll('[data-card-tile]').forEach((card) => {
@@ -502,6 +539,10 @@ function renderLobby(room) {
   el('inRoomPanel').classList.remove('hidden');
   el('roomCodeDisplay').textContent = room.code;
   el('roomPlayerCount').textContent = room.players.length;
+  if (el('roomMaxPlayers')) el('roomMaxPlayers').textContent = room.maxPlayers || 4;
+  if (el('roomLockBadge')) {
+    el('roomLockBadge').textContent = room.hasPassword ? '· 🔒 Parollu' : '· 🌐 Açıq';
+  }
 
   el('roomPlayersList').innerHTML = room.players
     .map(
@@ -968,15 +1009,61 @@ el('nicknameInput').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') doLogin();
 });
 
+function attemptJoinRoom(code, password = '', fromInvite = false) {
+  socket.emit('join_room', { code, password, fromInvite }, (res) => {
+    if (res?.needPassword) {
+      pendingPasswordRoomCode = code;
+      el('passwordModalTitle').textContent = `${code} otağı parolludur`;
+      el('joinPasswordInput').value = '';
+      el('passwordModal').classList.remove('hidden');
+      el('joinPasswordInput').focus();
+      return;
+    }
+    if (res?.error) showToast(res.error);
+  });
+}
+
 el('createRoomBtn').addEventListener('click', () => {
-  socket.emit('create_room', {}, (res) => res?.error && showToast(res.error));
+  const maxPlayers = Number(el('maxPlayersSelect')?.value || 4);
+  const password = el('roomPasswordInput')?.value.trim() || '';
+  socket.emit('create_room', { maxPlayers, password }, (res) => res?.error && showToast(res.error));
 });
 
 el('joinRoomBtn').addEventListener('click', () => {
   const code = el('joinCodeInput').value.trim();
   if (!code) return showToast('Otaq kodunu daxil et.');
-  socket.emit('join_room', { code }, (res) => res?.error && showToast(res.error));
+  attemptJoinRoom(code);
 });
+
+if (el('confirmPasswordJoinBtn')) {
+  el('confirmPasswordJoinBtn').addEventListener('click', () => {
+    const code = pendingPasswordRoomCode;
+    const password = el('joinPasswordInput').value.trim();
+    if (!code) return;
+    el('passwordModal').classList.add('hidden');
+    attemptJoinRoom(code, password);
+  });
+}
+
+if (el('cancelPasswordModalBtn')) {
+  el('cancelPasswordModalBtn').addEventListener('click', () => {
+    pendingPasswordRoomCode = null;
+    el('passwordModal').classList.add('hidden');
+  });
+}
+
+// Qaydalar modalı düymələri (Lobbi, Otaq və Oyun içində)
+['lobbyRulesBtn', 'roomRulesBtn', 'gameRulesBtn'].forEach((id) => {
+  if (el(id)) {
+    el(id).addEventListener('click', () => el('rulesModal').classList.remove('hidden'));
+  }
+});
+
+if (el('closeRulesModalBtn')) {
+  el('closeRulesModalBtn').addEventListener('click', () => {
+    el('rulesModal').classList.add('hidden');
+  });
+}
 
 function sendInvite(targetNickname) {
   if (!targetNickname) return showToast('Nickname yaz.');
@@ -1116,12 +1203,66 @@ el('acceptInviteBtn').addEventListener('click', () => {
   const code = pendingInviteCode;
   pendingInviteCode = null;
   el('inviteModal').classList.add('hidden');
-  socket.emit('join_room', { code }, (res) => res?.error && showToast(res.error));
+  attemptJoinRoom(code, '', true);
 });
 
 el('declineInviteBtn').addEventListener('click', () => {
   pendingInviteCode = null;
   el('inviteModal').classList.add('hidden');
+});
+
+socket.on('rooms_list', (roomsList) => {
+  const box = el('roomsList');
+  if (!box) return;
+  if (el('roomsCount')) el('roomsCount').textContent = roomsList.length;
+
+  if (roomsList.length === 0) {
+    box.innerHTML = '<div class="muted">Hazırda aktiv otaq yoxdur. İlk otağı sən yarat!</div>';
+    return;
+  }
+
+  box.innerHTML = roomsList
+    .map((r) => {
+      const isPlaying = r.status === 'playing';
+      const isFull = r.playerCount >= r.maxPlayers;
+      const canJoin = !isPlaying && !isFull && currentRoom?.code !== r.code;
+      return `
+        <div class="online-row">
+          <div>
+            <div>
+              <strong>${r.code}</strong>
+              ${r.hasPassword ? '🔒' : '🌐'}
+              <span class="room-status-pill ${isPlaying ? 'playing' : ''}">
+                ${isPlaying ? '🎮 Oyun gedir' : '🟢 Gözləyir'}
+              </span>
+            </div>
+            <div class="muted">Sahib: ${r.hostNickname} · ${r.playerCount}/${r.maxPlayers} (${r.playerNames.join(', ')})</div>
+          </div>
+          ${
+            canJoin
+              ? `<button class="btn btn-secondary btn-sm" data-join-room="${r.code}" data-locked="${r.hasPassword ? '1' : '0'}">Qoşul</button>`
+              : `<span class="muted">${currentRoom?.code === r.code ? 'Sənin otağın' : isFull ? 'Dolu' : 'Başlayıb'}</span>`
+          }
+        </div>
+      `;
+    })
+    .join('');
+
+  box.querySelectorAll('[data-join-room]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const code = btn.dataset.joinRoom;
+      const locked = btn.dataset.locked === '1';
+      if (locked) {
+        pendingPasswordRoomCode = code;
+        el('passwordModalTitle').textContent = `${code} otağı parolludur`;
+        el('joinPasswordInput').value = '';
+        el('passwordModal').classList.remove('hidden');
+        el('joinPasswordInput').focus();
+      } else {
+        attemptJoinRoom(code);
+      }
+    });
+  });
 });
 
 socket.on('online_users', (users) => {

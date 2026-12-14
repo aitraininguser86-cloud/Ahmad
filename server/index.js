@@ -55,8 +55,22 @@ function broadcastOnlineUsers() {
   io.emit('online_users', list);
 }
 
+function broadcastRoomsList() {
+  const list = Array.from(rooms.values()).map((r) => ({
+    code: r.code,
+    status: r.status,
+    hasPassword: Boolean(r.password),
+    maxPlayers: r.maxPlayers || 4,
+    playerCount: r.players.length,
+    hostNickname: r.players.find((p) => p.id === r.hostId)?.nickname || r.players[0]?.nickname || 'Sahib',
+    playerNames: r.players.map((p) => p.nickname),
+  }));
+  io.emit('rooms_list', list);
+}
+
 function broadcastRoom(room) {
   io.to(room.code).emit('room_state', getPublicRoomState(room));
+  broadcastRoomsList();
 }
 
 function leaveCurrentRoom(socket) {
@@ -77,6 +91,7 @@ function leaveCurrentRoom(socket) {
     const humanPlayers = room.players.filter((p) => !p.isBot);
     if (humanPlayers.length === 0) {
       rooms.delete(oldCode);
+      broadcastRoomsList();
       return;
     }
     if (room.hostId === socket.id) {
@@ -182,17 +197,18 @@ io.on('connection', (socket) => {
     });
 
     broadcastOnlineUsers();
+    broadcastRoomsList();
     cb({ ok: true, nickname: clean, socketId: socket.id });
   });
 
-  socket.on('create_room', (_, cb = () => {}) => {
+  socket.on('create_room', (options = {}, cb = () => {}) => {
     const user = onlineUsers.get(socket.id);
     if (!user) return cb({ error: 'Əvvəlcə nickname daxil edin.' });
 
     leaveCurrentRoom(socket);
 
     const code = generateRoomCode();
-    const room = createInitialRoom(code, socket.id, user.nickname);
+    const room = createInitialRoom(code, socket.id, user.nickname, options || {});
     rooms.set(code, room);
     user.roomCode = code;
     socket.join(code);
@@ -202,7 +218,7 @@ io.on('connection', (socket) => {
     cb({ ok: true, code });
   });
 
-  socket.on('join_room', ({ code }, cb = () => {}) => {
+  socket.on('join_room', ({ code, password = '', fromInvite = false }, cb = () => {}) => {
     const user = onlineUsers.get(socket.id);
     if (!user) return cb({ error: 'Əvvəlcə nickname daxil edin.' });
 
@@ -210,7 +226,12 @@ io.on('connection', (socket) => {
     const room = rooms.get(cleanCode);
     if (!room) return cb({ error: 'Belə otaq tapılmadı.' });
     if (room.status !== 'lobby') return cb({ error: 'Bu otaqda oyun artıq başlayıb.' });
-    if (room.players.length >= 4) return cb({ error: 'Otaq doludur (maksimum 4 oyunçu).' });
+    if (room.players.length >= (room.maxPlayers || 4)) {
+      return cb({ error: `Otaq doludur (maksimum ${room.maxPlayers || 4} oyunçu).` });
+    }
+    if (room.password && !fromInvite && String(password || '').trim() !== room.password) {
+      return cb({ error: 'Otaq parolu yanlışdır!', needPassword: true });
+    }
 
     if (user.roomCode === cleanCode) {
       return cb({ ok: true, code: cleanCode });
@@ -260,7 +281,7 @@ io.on('connection', (socket) => {
     if (!room || room.status !== 'lobby') {
       return cb({ error: 'Yalnız gözləmə otağından dəvət göndərmək olar.' });
     }
-    if (room.players.length >= 4) {
+    if (room.players.length >= (room.maxPlayers || 4)) {
       return cb({ error: 'Otaq doludur.' });
     }
 
@@ -278,10 +299,12 @@ io.on('connection', (socket) => {
     if (!room) return cb({ error: 'Otaq tapılmadı.' });
     if (room.hostId !== socket.id) return cb({ error: 'Yalnız otaq sahibi bot əlavə edə bilər.' });
     if (room.status !== 'lobby') return cb({ error: 'Oyun artıq başlayıb.' });
-    if (room.players.length >= 4) return cb({ error: 'Otaq doludur (maks. 4 oyunçu).' });
+    if (room.players.length >= (room.maxPlayers || 4)) {
+      return cb({ error: `Otaq doludur (maks. ${room.maxPlayers || 4} oyunçu).` });
+    }
 
     const botNum = room.players.filter((p) => p.isBot).length + 1;
-    const botNames = ['BakıBot', 'XəzərBot', 'AlovBot'];
+    const botNames = ['BakıBot', 'XəzərBot', 'AlovBot', 'BulvarBot', 'İçəriBot'];
     const botName = botNames[(botNum - 1) % botNames.length];
     const bot = createPlayer(`bot-${Date.now()}-${botNum}`, botName, room.players.length, true);
     room.players.push(bot);

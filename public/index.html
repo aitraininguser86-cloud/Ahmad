@@ -23,6 +23,57 @@
     </div>
   </div>
 
+  <!-- Qaydalar (Rules) Modalı -->
+  <div id="rulesModal" class="modal hidden">
+    <div class="modal-card rules-modal-card">
+      <div class="modal-badge">📖 BAKI MANAPOLİ — OYUN QAYDALARI</div>
+      <div class="rules-body">
+        <div class="rule-block">
+          <h4>🎯 Məqsəd və Başlanğıc</h4>
+          <p>Hər oyunçu <strong>1500 ₼</strong> ilə başlayır. Rəqiblərini iflas etdirib Bakı küçələrinin tək sahibi olan qalib gəlir! <strong>BAŞLA</strong> xanasından hər keçdikdə <strong>+200 ₼</strong> qazanırsan.</p>
+        </div>
+        <div class="rule-block">
+          <h4>🎲 Zər və Həbsxana</h4>
+          <p>Qoşa zər (məs: 3+3) atsan əlavə növbə qazanırsan. Ardıcıl <strong>3 dəfə qoşa</strong> atsan birbaşa <strong>Həbsxanaya</strong> düşürsən. Çıxmaq üçün qoşa at, <strong>50 ₼</strong> girov ödə və ya <strong>🎟️ Pulsuz Çıxış</strong> kartını istifadə et.</p>
+        </div>
+        <div class="rule-block">
+          <h4>🏠 Əmlak, Ev və Otel</h4>
+          <p>Eyni rəngdəki <strong>bütün küçələri</strong> yığdıqda əsas kirayə <strong>2 qat</strong> artır və həmin küçələrdə <strong>Ev (1–4)</strong> və <strong>Otel (5)</strong> tikə bilərsən. Tikili artdıqca kirayə kəskin yüksəlir!</p>
+        </div>
+        <div class="rule-block">
+          <h4>🚇 Metrolar və ⚡ Kommunallar</h4>
+          <p><strong>Metrolar:</strong> 1 metro = 25 ₼, 2 metro = 50 ₼, 3 metro = 100 ₼, 4 metro = 200 ₼.<br/><strong>Azərişıq / Azərsu:</strong> 1-i səndədirsə kirayə = zər cəmi × 4, hər ikisi səndədirsə = zər cəmi × 10.</p>
+        </div>
+        <div class="rule-block">
+          <h4>🏦 Girov (Mortgage)</h4>
+          <p>Kirayə və ya vergi ödəməyə pulun çatmasa, kartlarını alış qiymətinin <strong>50%-i</strong> dəyərində girov qoyub borcunu ödəyə bilərsən. Girovda olan kart kirayə yığmır. Pulun olanda eyni məbləğlə girovdan çıxara bilərsən.</p>
+        </div>
+        <div class="rule-block">
+          <h4>🎁 Şans, İcma Sandığı, 🅿️ Park Fondu & 🤝 Ticarət</h4>
+          <p><strong>Şans / İcma Sandığı:</strong> Hədiyyə qutusuna klikləyib sürpriz kartı aç!<br/><strong>Pulsuz Park Fondu:</strong> Bütün vergilər və cərimələr bura yığılır — ora düşən bütün fondu udur!<br/><strong>Ticarət:</strong> İstənilən oyunçu ilə əmlak və pul mübadiləsi edə bilərsən.</p>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="closeRulesModalBtn" type="button" class="btn btn-primary">Başa düşdüm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Parollu Otağa Giriş Modalı -->
+  <div id="passwordModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-badge">🔒 PAROLLU OTAQ</div>
+      <h3 id="passwordModalTitle">Otaq parolunu daxil et</h3>
+      <div class="input-group mt-12">
+        <input id="joinPasswordInput" type="password" placeholder="Parol..." maxlength="20" />
+        <button id="confirmPasswordJoinBtn" type="button" class="btn btn-primary">Qoşul</button>
+      </div>
+      <div class="modal-actions">
+        <button id="cancelPasswordModalBtn" type="button" class="btn btn-ghost btn-sm">Ləğv et</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Ticarət Təklifi Göndərmə Modalı -->
   <div id="tradeModal" class="modal hidden">
     <div class="modal-card trade-modal-card">
@@ -140,16 +191,35 @@
   <section id="lobbyScreen" class="screen hidden">
     <header class="top-bar">
       <div class="brand">🔥 <strong>Bakı Manapoli 3D</strong></div>
-      <div class="user-pill">👤 <span id="myNicknameLabel"></span></div>
+      <div class="top-right">
+        <button id="lobbyRulesBtn" type="button" class="btn btn-ghost btn-sm">📖 Qaydalar</button>
+        <div class="user-pill">👤 <span id="myNicknameLabel"></span></div>
+      </div>
     </header>
 
     <div class="lobby-grid">
       <div class="panel">
         <div id="noRoomPanel">
-          <h2>Otaq Yarat və ya Qoşul</h2>
+          <h2>Otaq Yarat</h2>
+          <div class="create-room-options">
+            <div class="opt-field">
+              <label class="muted">Oyunçu limiti</label>
+              <select id="maxPlayersSelect" class="trade-select">
+                <option value="2">2 oyunçu</option>
+                <option value="3">3 oyunçu</option>
+                <option value="4" selected>4 oyunçu</option>
+                <option value="5">5 oyunçu</option>
+                <option value="6">6 oyunçu</option>
+              </select>
+            </div>
+            <div class="opt-field">
+              <label class="muted">Parol (istəyə bağlı)</label>
+              <input id="roomPasswordInput" type="password" placeholder="Açıq otaq üçün boş qoy" maxlength="20" />
+            </div>
+          </div>
           <button id="createRoomBtn" class="btn btn-primary btn-full mt-12">+ Yeni Otaq Yarat</button>
 
-          <div class="divider"><span>və ya otaq kodu ilə</span></div>
+          <div class="divider"><span>və ya otaq kodu ilə qoşul</span></div>
 
           <div class="input-group">
             <input id="joinCodeInput" type="text" placeholder="BAKU-1234" maxlength="12" />
@@ -167,16 +237,17 @@
         <div id="inRoomPanel" class="hidden">
           <div class="room-header">
             <div>
-              <span class="muted">Otaq kodu</span>
+              <span class="muted">Otaq kodu <span id="roomLockBadge"></span></span>
               <h2 id="roomCodeDisplay">BAKU-0000</h2>
             </div>
             <div class="room-header-btns">
+              <button id="roomRulesBtn" type="button" class="btn btn-ghost btn-sm">📖 Qaydalar</button>
               <button id="copyLinkBtn" class="btn btn-secondary btn-sm">🔗 Linki kopyala</button>
               <button id="leaveRoomBtn" class="btn btn-danger btn-sm">Çıx</button>
             </div>
           </div>
 
-          <div class="section-title">Oyunçular (<span id="roomPlayerCount">1</span>/4)</div>
+          <div class="section-title">Oyunçular (<span id="roomPlayerCount">1</span>/<span id="roomMaxPlayers">4</span>)</div>
           <div id="roomPlayersList" class="players-list"></div>
 
           <div class="input-group mt-12">
@@ -192,9 +263,16 @@
         </div>
       </div>
 
-      <div class="panel">
-        <div class="section-title">🟢 Hazırda Onlayn (<span id="onlineCount">0</span>)</div>
-        <div id="onlineUsersList" class="online-list"></div>
+      <div class="lobby-right-col">
+        <div class="panel">
+          <div class="section-title">🏠 Aktiv Otaqlar və Gedən Oyunlar (<span id="roomsCount">0</span>)</div>
+          <div id="roomsList" class="online-list"></div>
+        </div>
+
+        <div class="panel">
+          <div class="section-title">🟢 Hazırda Onlayn (<span id="onlineCount">0</span>)</div>
+          <div id="onlineUsersList" class="online-list"></div>
+        </div>
       </div>
     </div>
   </section>
@@ -209,6 +287,7 @@
       <div class="top-right">
         <span id="parkingPotChip" class="pot-chip">🅿️ Fondu: 0 ₼</span>
         <span id="turnIndicator" class="turn-chip">Növbə...</span>
+        <button id="gameRulesBtn" type="button" class="btn btn-ghost btn-sm">📖 Qaydalar</button>
         <button id="toggleSoundBtn" type="button" class="btn btn-ghost btn-sm" title="Səs effektləri">🔊 Səs</button>
         <button id="toggle3DBtn" type="button" class="btn btn-ghost btn-sm" title="3D / 2D görünüşü dəyiş">🎥 3D: Açıq</button>
         <button id="exitGameBtn" type="button" class="btn btn-danger btn-sm">Çıx</button>

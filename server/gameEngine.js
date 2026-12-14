@@ -6,10 +6,15 @@ import {
   PLAYER_TOKENS,
 } from '../shared/boardData.js';
 
-export function createInitialRoom(code, hostSocketId, hostNickname) {
+export function createInitialRoom(code, hostSocketId, hostNickname, options = {}) {
+  const maxPlayers = Math.min(6, Math.max(2, Number(options.maxPlayers) || 4));
+  const password = String(options.password || '').trim().slice(0, 20);
+
   return {
     code,
     hostId: hostSocketId,
+    maxPlayers,
+    password,
     status: 'lobby', // 'lobby' | 'playing' | 'finished'
     players: [
       createPlayer(hostSocketId, hostNickname, 0, false),
@@ -26,7 +31,7 @@ export function createInitialRoom(code, hostSocketId, hostNickname) {
     parkingPot: 0, // Pulsuz Park fondu (vergilər və cərimələr bura yığılır)
     lastDrawnCard: null, // { id, type, playerNickname, text }
     winnerId: null,
-    logs: [`🏠 Otaq yaradıldı (${code}). Oyunçular gözlənilir...`],
+    logs: [`🏠 Otaq yaradıldı (${code} · maks ${maxPlayers} nəfər${password ? ' · 🔒 Parollu' : ''}). Oyunçular gözlənilir...`],
     chat: [],
   };
 }
@@ -694,6 +699,8 @@ export function getPublicRoomState(room) {
   return {
     code: room.code,
     hostId: room.hostId,
+    maxPlayers: room.maxPlayers || 4,
+    hasPassword: Boolean(room.password),
     status: room.status,
     players: room.players,
     properties: room.properties,
