@@ -71,3 +71,25 @@ export const CHEST_CARDS = [
 
 export const PLAYER_COLORS = ['#EF4444', '#3B82F6', '#10B981', '#F59E0B', '#A855F7', '#EC4899'];
 export const PLAYER_TOKENS = ['🚗', '🎩', '🚢', '💎', '🚀', '👑'];
+
+export const WHEEL_SEGMENTS = [
+  { id: 0, label: '+300 ₼ Cekpot', color: '#10B981', action: 'money', amount: 300 },
+  { id: 1, label: '-100 ₼ Cərimə', color: '#EF4444', action: 'money', amount: -100 },
+  { id: 2, label: '🏠 Pulsuz Ev', color: '#3B82F6', action: 'free_house' },
+  { id: 3, label: '🚔 Həbsxana', color: '#7F1D1D', action: 'jail' },
+  { id: 4, label: '+150 ₼ Bonus', color: '#F59E0B', action: 'money', amount: 150 },
+  { id: 5, label: '💸 Hamıdan +50 ₼', color: '#8B5CF6', action: 'collect_all', amount: 50 },
+  { id: 6, label: '🎟️ Pulsuz Çıxış', color: '#0EA5E9', action: 'jail_free' },
+  { id: 7, label: '✨ Yenidən Zər', color: '#EC4899', action: 'extra_roll' },
+];
+
+export const STRATEGY_CARD_POOL = [
+  { id: 'shield', name: '🛡️ Kirayə Qalxanı', desc: 'Növbəti 1 dəfə kirayə ödəməkdən yayın!' },
+  { id: 'bonus250', name: '💰 Bank Bonusu', desc: 'Dərhal balansına +250 ₼ əlavə et!' },
+  { id: 'teleport_start', name: '⚡ BAŞLA Teleportu', desc: 'Dərhal BAŞLA xanasına tullan (+200 ₼)!' },
+  { id: 'send_jail', name: '🚔 Rəqibi Həbsə At', desc: 'Lider rəqibi dərhal Həbsxanaya göndər!' },
+  { id: 'swap_pos', name: '🔄 Yer Dəyiş', desc: 'Lider rəqiblə lövhədə yerini dəyiş!' },
+];
+
+export const SPEED_DIE_FACES = ['1', '2', '3', '⚡', '🔁', '💰'];
+

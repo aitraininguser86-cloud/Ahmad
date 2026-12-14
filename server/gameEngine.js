@@ -4,34 +4,50 @@ import {
   CHEST_CARDS,
   PLAYER_COLORS,
   PLAYER_TOKENS,
+  SPEED_DIE_FACES,
+  STRATEGY_CARD_POOL,
+  WHEEL_SEGMENTS,
 } from '../shared/boardData.js';
 
 export function createInitialRoom(code, hostSocketId, hostNickname, options = {}) {
   const maxPlayers = Math.min(6, Math.max(2, Number(options.maxPlayers) || 4));
   const password = String(options.password || '').trim().slice(0, 20);
+  const roomOptions = {
+    speedDice: options.speedDice !== false,
+    teamMode: Boolean(options.teamMode),
+    strategyCards: options.strategyCards !== false,
+    winTarget: Number(options.winTarget) || 0, // 0 = iflas, 3000 / 5000 = kapital
+  };
 
   return {
     code,
     hostId: hostSocketId,
     maxPlayers,
     password,
+    options: roomOptions,
     status: 'lobby', // 'lobby' | 'playing' | 'finished'
     players: [
       createPlayer(hostSocketId, hostNickname, 0, false),
     ],
     properties: {}, // tileId -> { ownerId, houses: 0..5, mortgaged: false }
+    shares: [], // { id, tileId, issuerId, holderId, price }
     currentTurnIndex: 0,
-    turnPhase: 'roll', // 'roll' | 'draw_card' | 'action' | 'debt' | 'done'
+    turnPhase: 'roll', // 'roll' | 'draw_card' | 'wheel' | 'auction' | 'action' | 'debt' | 'done'
     lastDice: [1, 1],
+    lastSpeedDie: null,
     doublesCount: 0,
     pendingTileId: null,
     pendingCardType: null, // 'chance' | 'chest' | null
     pendingDebt: null, // { debtorId, creditorId, amount, reason }
     pendingTrade: null, // { id, fromId, toId, offerTiles, offerMoney, requestTiles, requestMoney }
-    parkingPot: 0, // Pulsuz Park fondu (vergilər və cərimələr bura yığılır)
-    lastDrawnCard: null, // { id, type, playerNickname, text }
+    auction: null, // { tileId, currentBid, highestBidderId, highestBidderName, passedIds }
+    lastWheelSpin: null, // { id, index, label, color, playerNickname }
+    parkingPot: 0,
+    lastDrawnCard: null,
     winnerId: null,
-    logs: [`🏠 Otaq yaradıldı (${code} · maks ${maxPlayers} nəfər${password ? ' · 🔒 Parollu' : ''}). Oyunçular gözlənilir...`],
+    logs: [
+      `🏠 Otaq yaradıldı (${code} · maks ${maxPlayers} nəfər${password ? ' · 🔒' : ''}${roomOptions.teamMode ? ' · 🤝 Komanda' : ''}${roomOptions.winTarget ? ` · 🏆 ${roomOptions.winTarget} ₼` : ''}).`,
+    ],
     chat: [],
   };
 }
@@ -41,6 +57,7 @@ export function createPlayer(id, nickname, index, isBot = false) {
     id,
     nickname,
     isBot,
+    team: index % 2 === 0 ? 'A' : 'B',
     color: PLAYER_COLORS[index % PLAYER_COLORS.length],
     token: PLAYER_TOKENS[index % PLAYER_TOKENS.length],
     money: 1500,
@@ -48,8 +65,48 @@ export function createPlayer(id, nickname, index, isBot = false) {
     inJail: false,
     jailTurns: 0,
     jailFreeCards: 0,
+    rentShield: false,
+    strategyCards: [],
     bankrupt: false,
   };
+}
+
+export function dealStrategyCards(room) {
+  if (!room.options?.strategyCards) return;
+  for (const p of room.players) {
+    const shuffled = [...STRATEGY_CARD_POOL].sort(() => Math.random() - 0.5);
+    p.strategyCards = shuffled.slice(0, 3).map((c) => ({ ...c }));
+  }
+}
+
+export function getPlayerNetWorth(room, player) {
+  let total = player.money;
+  for (const [tid, prop] of Object.entries(room.properties)) {
+    if (prop.ownerId === player.id) {
+      const tile = BOARD_TILES[Number(tid)];
+      if (tile?.price) total += prop.mortgaged ? Math.floor(tile.price / 2) : tile.price;
+      if (prop.houses > 0 && tile?.houseCost) total += prop.houses * tile.houseCost;
+    }
+  }
+  return total;
+}
+
+export function checkCapitalWin(room) {
+  if (room.status !== 'playing') return;
+  const target = Number(room.options?.winTarget || 0);
+  if (!target) return;
+
+  for (const p of room.players) {
+    if (p.bankrupt) continue;
+    const worth = getPlayerNetWorth(room, p);
+    if (worth >= target) {
+      room.status = 'finished';
+      room.winnerId = p.id;
+      const teamSuffix = room.options?.teamMode ? ` (Komanda ${p.team})` : '';
+      addLog(room, `🏆 ${p.nickname}${teamSuffix} ${worth} ₼ kapital toplayaraq qalib gəldi!`);
+      return;
+    }
+  }
 }
 
 export function addLog(room, text) {
@@ -140,7 +197,14 @@ function declareBankruptcy(room, player, creditor = null) {
   addLog(room, `💸 ${player.nickname} iflas etdi və oyundan çıxdı!`);
 
   const alive = room.players.filter((p) => !p.bankrupt);
-  if (alive.length === 1) {
+  if (room.options?.teamMode) {
+    const aliveTeams = new Set(alive.map((p) => p.team));
+    if (aliveTeams.size === 1 && alive.length > 0) {
+      room.status = 'finished';
+      room.winnerId = alive[0].id;
+      addLog(room, `🏆 Komanda ${alive[0].team} Bakı Manapoli qalibi oldu!`);
+    }
+  } else if (alive.length === 1) {
     room.status = 'finished';
     room.winnerId = alive[0].id;
     addLog(room, `🏆 ${alive[0].nickname} Bakı Manapoli qalibi oldu!`);
@@ -222,10 +286,10 @@ function handleTileLanding(room, player, diceSum) {
       player.money += won;
       room.parkingPot = 0;
       addLog(room, `🎉 ${player.nickname} Pulsuz Park fondunu uddu: +${won} ₼!`);
-    } else {
-      addLog(room, `🅿️ ${player.nickname} Pulsuz Parkda dincəlir.`);
     }
-    room.turnPhase = 'done';
+    room.turnPhase = 'wheel';
+    addLog(room, `🎡 ${player.nickname} Şans Çarxını fırlatmaq hüququ qazandı!`);
+    checkCapitalWin(room);
     return;
   }
 
@@ -269,15 +333,51 @@ function handleTileLanding(room, player, diceSum) {
 
   const owner = room.players.find((p) => p.id === existing.ownerId);
   if (owner && !owner.bankrupt) {
+    if (room.options?.teamMode && owner.team === player.team) {
+      addLog(room, `🤝 ${player.nickname} komanda yoldaşı ${owner.nickname}-in ərazisindədir (0 ₼ kirayə).`);
+      room.turnPhase = 'done';
+      return;
+    }
     if (existing.mortgaged) {
       addLog(room, `🔒 "${tile.name}" girovda olduğu üçün ${player.nickname} kirayə ödəmədi.`);
       room.turnPhase = 'done';
       return;
     }
+    if (player.rentShield) {
+      player.rentShield = false;
+      addLog(room, `🛡️ ${player.nickname} Kirayə Qalxanı ilə "${tile.name}" kirayəsindən yayındı!`);
+      room.turnPhase = 'done';
+      return;
+    }
+
     const rent = calculateRent(room, tile, diceSum);
+    // Səhm (Birja) dividendi — əgər başqa oyunçu bu əmlakın 25% səhmini alıbsa
+    const share = (room.shares || []).find(
+      (s) => s.tileId === tile.id && s.holderId && s.holderId !== owner.id
+    );
+    const holder = share ? room.players.find((p) => p.id === share.holderId && !p.bankrupt) : null;
+
+    if (holder && rent >= 4) {
+      const dividend = Math.floor(rent * 0.25);
+      const ownerPart = rent - dividend;
+      addLog(
+        room,
+        `💵 ${player.nickname} → ${owner.nickname} (${ownerPart} ₼) + 📈 ${holder.nickname} (${dividend} ₼ dividend)`
+      );
+      const paid = transferMoney(room, player, owner, rent, `${tile.name} kirayəsi`);
+      if (paid) {
+        owner.money -= dividend;
+        holder.money += dividend;
+        room.turnPhase = 'done';
+      }
+      checkCapitalWin(room);
+      return;
+    }
+
     addLog(room, `💵 ${player.nickname} → ${owner.nickname} (${tile.name} kirayəsi): ${rent} ₼`);
     const paid = transferMoney(room, player, owner, rent, `${tile.name} kirayəsi`);
     if (paid) room.turnPhase = 'done';
+    checkCapitalWin(room);
     return;
   }
   room.turnPhase = 'done';
@@ -329,7 +429,43 @@ export function performRollDice(room, playerId) {
   }
 
   const prevPos = player.position;
-  player.position = (player.position + sum) % 40;
+  let totalSteps = sum;
+  let speedNote = '';
+
+  // ⚡ Sürət Zəri (3-cü zər)
+  if (room.options?.speedDice) {
+    const face = SPEED_DIE_FACES[Math.floor(Math.random() * SPEED_DIE_FACES.length)];
+    room.lastSpeedDie = face;
+    if (face === '1' || face === '2' || face === '3') {
+      totalSteps += Number(face);
+      speedNote = ` [⚡+${face}]`;
+    } else if (face === '💰') {
+      player.money += 50;
+      speedNote = ' [⚡+50 ₼]';
+    } else if (face === '🔁') {
+      room.doublesCount = Math.max(1, room.doublesCount);
+      speedNote = ' [⚡Yenidən!]';
+    } else if (face === '⚡') {
+      // Növbəti boş əmlaka tullan!
+      let nextUnowned = -1;
+      for (let step = 1; step <= 40; step++) {
+        const idx = (prevPos + step) % 40;
+        const t = BOARD_TILES[idx];
+        if (t.price && !room.properties[t.id]) {
+          nextUnowned = idx;
+          break;
+        }
+      }
+      if (nextUnowned !== -1) {
+        totalSteps = (nextUnowned - prevPos + 40) % 40 || 40;
+        speedNote = ' [⚡Boş əmlaka tullanış!]';
+      }
+    }
+  } else {
+    room.lastSpeedDie = null;
+  }
+
+  player.position = (player.position + totalSteps) % 40;
   const tile = BOARD_TILES[player.position];
 
   if (player.position < prevPos) {
@@ -337,8 +473,9 @@ export function performRollDice(room, playerId) {
     addLog(room, `💰 ${player.nickname} BAŞLA-dan keçdi: +200 ₼`);
   }
 
-  addLog(room, `🎲 ${player.nickname} ${d1}+${d2}=${sum} atdı → "${tile.name}"`);
+  addLog(room, `🎲 ${player.nickname} ${d1}+${d2}${speedNote} → "${tile.name}"`);
   handleTileLanding(room, player, sum);
+  checkCapitalWin(room);
 
   return { ok: true };
 }
@@ -657,12 +794,264 @@ export function performBuildHouse(room, playerId, tileId) {
   return { ok: true };
 }
 
+export function performSpinWheel(room, playerId) {
+  if (room.status !== 'playing') return { error: 'Oyun aktiv deyil.' };
+  const player = getCurrentPlayer(room);
+  if (!player || player.id !== playerId) return { error: 'Sənin növbən deyil.' };
+  if (room.turnPhase !== 'wheel') return { error: 'Hazırda çarx fırlatmaq olmaz.' };
+
+  const segIndex = Math.floor(Math.random() * WHEEL_SEGMENTS.length);
+  const seg = WHEEL_SEGMENTS[segIndex];
+
+  room.lastWheelSpin = {
+    id: `wh-${Date.now()}`,
+    index: segIndex,
+    label: seg.label,
+    color: seg.color,
+    playerNickname: player.nickname,
+  };
+
+  addLog(room, `🎡 Şans Çarxı (${player.nickname}): ${seg.label}!`);
+
+  if (seg.action === 'money') {
+    if (seg.amount >= 0) {
+      player.money += seg.amount;
+      room.turnPhase = 'done';
+    } else {
+      const paid = transferMoney(room, player, null, Math.abs(seg.amount), 'Şans Çarxı');
+      if (paid) room.turnPhase = 'done';
+    }
+  } else if (seg.action === 'jail') {
+    sendToJail(room, player);
+  } else if (seg.action === 'jail_free') {
+    player.jailFreeCards = (player.jailFreeCards || 0) + 1;
+    room.turnPhase = 'done';
+  } else if (seg.action === 'extra_roll') {
+    room.turnPhase = 'roll';
+  } else if (seg.action === 'collect_all') {
+    for (const other of room.players) {
+      if (other.id !== player.id && !other.bankrupt) {
+        transferMoney(room, other, player, seg.amount, 'Şans Çarxı');
+      }
+    }
+    room.turnPhase = 'done';
+  } else if (seg.action === 'free_house') {
+    const myPropEntry = Object.entries(room.properties).find(
+      ([tid, pr]) =>
+        pr.ownerId === player.id &&
+        !pr.mortgaged &&
+        pr.houses < 5 &&
+        BOARD_TILES[Number(tid)]?.type === 'property'
+    );
+    if (myPropEntry) {
+      const [tid, pr] = myPropEntry;
+      pr.houses += 1;
+      addLog(room, `🏠 ${player.nickname} "${BOARD_TILES[Number(tid)].name}" üzərində pulsuz ev qazandı!`);
+    } else {
+      player.money += 100;
+      addLog(room, `💰 ${player.nickname} pulsuz ev əvəzinə +100 ₼ qazandı!`);
+    }
+    room.turnPhase = 'done';
+  }
+
+  checkCapitalWin(room);
+  return { ok: true };
+}
+
+export function performStartAuction(room, playerId) {
+  if (room.status !== 'playing') return { error: 'Oyun aktiv deyil.' };
+  const player = getCurrentPlayer(room);
+  if (!player || player.id !== playerId) return { error: 'Sənin növbən deyil.' };
+  if (room.turnPhase !== 'action' || room.pendingTileId === null) {
+    return { error: 'Auksiona çıxarılacaq əmlak yoxdur.' };
+  }
+
+  const tile = BOARD_TILES[room.pendingTileId];
+  if (!tile || room.properties[tile.id]) return { error: 'Bu əmlak artıq alınıb.' };
+
+  room.auction = {
+    tileId: tile.id,
+    tileName: tile.name,
+    tilePrice: tile.price,
+    currentBid: Math.max(10, Math.floor(tile.price * 0.4)),
+    highestBidderId: null,
+    highestBidderName: null,
+    passedIds: [],
+  };
+  room.pendingTileId = null;
+  room.turnPhase = 'auction';
+  addLog(room, `🔨 "${tile.name}" Auksiona çıxarıldı! Başlanğıc: ${room.auction.currentBid} ₼`);
+  return { ok: true };
+}
+
+function maybeFinishAuction(room) {
+  const auc = room.auction;
+  if (!auc) return;
+
+  const alive = room.players.filter((p) => !p.bankrupt);
+  const activeBidders = alive.filter((p) => !auc.passedIds.includes(p.id));
+
+  if (
+    (auc.highestBidderId && activeBidders.length <= 1) ||
+    (!auc.highestBidderId && activeBidders.length === 0)
+  ) {
+    if (auc.highestBidderId) {
+      const winner = room.players.find((p) => p.id === auc.highestBidderId);
+      if (winner && winner.money >= auc.currentBid) {
+        winner.money -= auc.currentBid;
+        room.properties[auc.tileId] = { ownerId: winner.id, houses: 0, mortgaged: false };
+        addLog(room, `🔨🏆 ${winner.nickname} "${auc.tileName}" əmlakını ${auc.currentBid} ₼-ə auksionda uddu!`);
+      }
+    } else {
+      addLog(room, `🔨 "${auc.tileName}" auksionunda alıcı tapılmadı.`);
+    }
+    room.auction = null;
+    room.turnPhase = 'done';
+    checkCapitalWin(room);
+  }
+}
+
+export function performBidAuction(room, playerId, increment = 20) {
+  if (room.status !== 'playing' || room.turnPhase !== 'auction' || !room.auction) {
+    return { error: 'Aktiv auksion yoxdur.' };
+  }
+  const auc = room.auction;
+  if (auc.passedIds.includes(playerId)) return { error: 'Bu auksiondan pas demisən.' };
+  const player = room.players.find((p) => p.id === playerId && !p.bankrupt);
+  if (!player) return { error: 'Oyunçu tapılmadı.' };
+
+  const newBid = auc.highestBidderId ? auc.currentBid + Math.max(10, Number(increment) || 20) : auc.currentBid;
+  if (player.money < newBid) return { error: `Balansında ${newBid} ₼ yoxdur.` };
+
+  auc.currentBid = newBid;
+  auc.highestBidderId = player.id;
+  auc.highestBidderName = player.nickname;
+  addLog(room, `🔨 ${player.nickname} təklif etdi: ${newBid} ₼ (${auc.tileName})`);
+  maybeFinishAuction(room);
+  return { ok: true };
+}
+
+export function performPassAuction(room, playerId) {
+  if (room.status !== 'playing' || room.turnPhase !== 'auction' || !room.auction) {
+    return { error: 'Aktiv auksion yoxdur.' };
+  }
+  const auc = room.auction;
+  if (!auc.passedIds.includes(playerId)) {
+    auc.passedIds.push(playerId);
+  }
+  maybeFinishAuction(room);
+  return { ok: true };
+}
+
+export function performUseStrategyCard(room, playerId, cardId) {
+  if (room.status !== 'playing') return { error: 'Oyun aktiv deyil.' };
+  const player = getCurrentPlayer(room);
+  if (!player || player.id !== playerId) return { error: 'Strategiya kartını yalnız öz növbəndə işlədə bilərsən.' };
+
+  const idx = (player.strategyCards || []).findIndex((c) => c.id === cardId);
+  if (idx === -1) return { error: 'Bu strategiya kartı səndə yoxdur.' };
+
+  const [card] = player.strategyCards.splice(idx, 1);
+
+  if (card.id === 'shield') {
+    player.rentShield = true;
+    addLog(room, `🃏 ${player.nickname} "🛡️ Kirayə Qalxanı" kartını aktiv etdi!`);
+  } else if (card.id === 'bonus250') {
+    player.money += 250;
+    addLog(room, `🃏 ${player.nickname} "💰 Bank Bonusu" işlətdi: +250 ₼!`);
+  } else if (card.id === 'teleport_start') {
+    player.position = 0;
+    player.money += 200;
+    addLog(room, `🃏 ${player.nickname} "⚡ BAŞLA Teleportu" ilə BAŞLA-ya uçdu (+200 ₼)!`);
+  } else if (card.id === 'send_jail') {
+    const rivals = room.players
+      .filter((p) => p.id !== player.id && !p.bankrupt && (!room.options?.teamMode || p.team !== player.team))
+      .sort((a, b) => getPlayerNetWorth(room, b) - getPlayerNetWorth(room, a));
+    if (rivals[0]) {
+      rivals[0].position = 10;
+      rivals[0].inJail = true;
+      rivals[0].jailTurns = 0;
+      addLog(room, `🚔 ${rivals[0].nickname} (${player.nickname}-in Strategiya kartı ilə) Həbsxanaya göndərildi!`);
+    }
+  } else if (card.id === 'swap_pos') {
+    const rivals = room.players
+      .filter((p) => p.id !== player.id && !p.bankrupt)
+      .sort((a, b) => getPlayerNetWorth(room, b) - getPlayerNetWorth(room, a));
+    if (rivals[0]) {
+      const tmp = player.position;
+      player.position = rivals[0].position;
+      rivals[0].position = tmp;
+      addLog(room, `🃏 ${player.nickname} və ${rivals[0].nickname} lövhədə yerlərini dəyişdilər!`);
+    }
+  }
+
+  checkCapitalWin(room);
+  return { ok: true };
+}
+
+export function performIssueShare(room, playerId, tileId) {
+  if (room.status !== 'playing') return { error: 'Oyun aktiv deyil.' };
+  const player = getCurrentPlayer(room);
+  if (!player || player.id !== playerId) return { error: 'Yalnız öz növbəndə səhm buraxa bilərsən.' };
+
+  const tile = BOARD_TILES[tileId];
+  const prop = room.properties[tileId];
+  if (!tile || tile.type !== 'property' || !prop || prop.ownerId !== playerId) {
+    return { error: 'Bu küçə sənə aid deyil.' };
+  }
+  if (!ownsFullGroup(room, playerId, tile.group)) {
+    return { error: 'Səhm buraxmaq üçün bu rəngin bütün küçələri səndə olmalıdır.' };
+  }
+  if (room.shares.some((s) => s.tileId === tileId)) {
+    return { error: 'Bu küçə üçün artıq səhm buraxılıb.' };
+  }
+
+  const price = Math.floor(tile.price * 0.5);
+  room.shares.push({
+    id: `sh-${tileId}-${Date.now()}`,
+    tileId,
+    tileName: tile.name,
+    tileColor: tile.color,
+    issuerId: playerId,
+    issuerName: player.nickname,
+    holderId: null,
+    holderName: null,
+    price,
+  });
+
+  addLog(room, `📈 ${player.nickname} "${tile.name}" üçün 25% səhm (${price} ₼) birjaya çıxardı!`);
+  return { ok: true };
+}
+
+export function performBuyShare(room, playerId, shareId) {
+  if (room.status !== 'playing') return { error: 'Oyun aktiv deyil.' };
+  const buyer = room.players.find((p) => p.id === playerId && !p.bankrupt);
+  if (!buyer) return { error: 'Oyunçu tapılmadı.' };
+
+  const share = room.shares.find((s) => s.id === shareId);
+  if (!share || share.holderId) return { error: 'Bu səhm artıq satılıb.' };
+  if (share.issuerId === playerId) return { error: 'Öz səhmini ala bilməzsən.' };
+  if (buyer.money < share.price) return { error: `Səhm almaq üçün ${share.price} ₼ lazımdır.` };
+
+  const issuer = room.players.find((p) => p.id === share.issuerId);
+  buyer.money -= share.price;
+  if (issuer) issuer.money += share.price;
+  share.holderId = buyer.id;
+  share.holderName = buyer.nickname;
+
+  addLog(room, `📈 ${buyer.nickname} "${share.tileName}" səhmini (${share.price} ₼) aldı — 25% dividend qazanacaq!`);
+  checkCapitalWin(room);
+  return { ok: true };
+}
+
 export function performEndTurn(room, playerId) {
   if (room.status !== 'playing') return { error: 'Oyun aktiv deyil.' };
   const player = getCurrentPlayer(room);
   if (!player || player.id !== playerId) return { error: 'Sənin növbən deyil.' };
   if (room.turnPhase === 'roll') return { error: 'Əvvəlcə zər atmalısan.' };
   if (room.turnPhase === 'draw_card') return { error: 'Əvvəlcə Şans / Sandıq kartını açmalısan!' };
+  if (room.turnPhase === 'wheel') return { error: 'Əvvəlcə Şans Çarxını fırlatmalısan!' };
+  if (room.turnPhase === 'auction') return { error: 'Əvvəlcə Auksion bitməlidir!' };
   if (room.turnPhase === 'debt') return { error: 'Əvvəlcə kart girov qoyub borcunu ödəməlisən!' };
 
   room.pendingTileId = null;
@@ -701,16 +1090,24 @@ export function getPublicRoomState(room) {
     hostId: room.hostId,
     maxPlayers: room.maxPlayers || 4,
     hasPassword: Boolean(room.password),
+    options: room.options,
     status: room.status,
-    players: room.players,
+    players: room.players.map((p) => ({
+      ...p,
+      netWorth: getPlayerNetWorth(room, p),
+    })),
     properties: room.properties,
+    shares: room.shares || [],
     currentTurnIndex: room.currentTurnIndex,
     turnPhase: room.turnPhase,
     lastDice: room.lastDice,
+    lastSpeedDie: room.lastSpeedDie,
     pendingTileId: room.pendingTileId,
     pendingCardType: room.pendingCardType,
     pendingDebt: room.pendingDebt,
     pendingTrade: room.pendingTrade,
+    auction: room.auction,
+    lastWheelSpin: room.lastWheelSpin,
     parkingPot: room.parkingPot || 0,
     lastDrawnCard: room.lastDrawnCard,
     winnerId: room.winnerId,

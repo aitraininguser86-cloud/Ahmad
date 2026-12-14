@@ -14,21 +14,29 @@ import {
   addLog,
   createInitialRoom,
   createPlayer,
+  dealStrategyCards,
   getCurrentPlayer,
   getPublicRoomState,
   ownsFullGroup,
+  performBidAuction,
   performBuildHouse,
   performBuyProperty,
+  performBuyShare,
   performDeclareBankrupt,
   performDrawCard,
   performEndTurn,
+  performIssueShare,
   performMortgageProperty,
+  performPassAuction,
   performPayJail,
   performProposeTrade,
   performRedeemProperty,
   performRespondTrade,
   performRollDice,
+  performSpinWheel,
+  performStartAuction,
   performUseJailFreeCard,
+  performUseStrategyCard,
 } from './gameEngine.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -198,8 +206,36 @@ function leaveCurrentRoom(socket, isExplicitLeave = true) {
   finalizePlayerRemoval(oldCode, player.id, user.nickname);
 }
 
+function maybeRunBotAuction(room) {
+  if (!room || room.status !== 'playing' || room.turnPhase !== 'auction' || !room.auction) return;
+  const auc = room.auction;
+  const bots = room.players.filter(
+    (p) => p.isBot && !p.bankrupt && !auc.passedIds.includes(p.id) && auc.highestBidderId !== p.id
+  );
+  if (bots.length === 0) return;
+
+  setTimeout(() => {
+    if (!rooms.has(room.code) || room.turnPhase !== 'auction' || !room.auction) return;
+    const bot = bots[0];
+    const maxWilling = Math.min(bot.money - 150, Math.floor(room.auction.tilePrice * 0.9));
+    const nextBid = room.auction.highestBidderId ? room.auction.currentBid + 20 : room.auction.currentBid;
+    if (nextBid <= maxWilling) {
+      performBidAuction(room, bot.id, 20);
+    } else {
+      performPassAuction(room, bot.id);
+    }
+    broadcastRoom(room);
+    maybeRunBotAuction(room);
+    maybeRunBotTurn(room);
+  }, 900);
+}
+
 function maybeRunBotTurn(room) {
   if (!room || room.status !== 'playing') return;
+  if (room.turnPhase === 'auction') {
+    maybeRunBotAuction(room);
+    return;
+  }
   const current = getCurrentPlayer(room);
   if (!current || !current.isBot || current.bankrupt) return;
 
@@ -225,13 +261,19 @@ function maybeRunBotTurn(room) {
       return;
     }
 
+    if (room.turnPhase === 'wheel') {
+      performSpinWheel(room, active.id);
+      broadcastRoom(room);
+      maybeRunBotTurn(room);
+      return;
+    }
+
     if (room.turnPhase === 'action' && room.pendingTileId !== null) {
       const tile = BOARD_TILES[room.pendingTileId];
       if (tile && active.money >= tile.price + 120) {
         performBuyProperty(room, active.id);
       } else {
-        room.pendingTileId = null;
-        room.turnPhase = 'done';
+        performStartAuction(room, active.id);
       }
       broadcastRoom(room);
       maybeRunBotTurn(room);
@@ -433,6 +475,7 @@ io.on('connection', (socket) => {
     room.status = 'playing';
     room.currentTurnIndex = 0;
     room.turnPhase = 'roll';
+    dealStrategyCards(room);
     addLog(room, `🚀 Bakı Manapoli başladı! İlk növbə: ${room.players[0].nickname}`);
     broadcastRoom(room);
     maybeRunBotTurn(room);
@@ -561,6 +604,89 @@ io.on('connection', (socket) => {
     if (res.error) return cb(res);
     broadcastRoom(room);
     maybeRunBotTurn(room);
+    cb({ ok: true });
+  });
+
+  socket.on('spin_wheel', (_, cb = () => {}) => {
+    const user = onlineUsers.get(socket.id);
+    const room = user?.roomCode ? rooms.get(user.roomCode) : null;
+    if (!room) return cb({ error: 'Otaq tapılmadı.' });
+
+    const res = performSpinWheel(room, socket.id);
+    if (res.error) return cb(res);
+    broadcastRoom(room);
+    maybeRunBotTurn(room);
+    cb({ ok: true });
+  });
+
+  socket.on('start_auction', (_, cb = () => {}) => {
+    const user = onlineUsers.get(socket.id);
+    const room = user?.roomCode ? rooms.get(user.roomCode) : null;
+    if (!room) return cb({ error: 'Otaq tapılmadı.' });
+
+    const res = performStartAuction(room, socket.id);
+    if (res.error) return cb(res);
+    broadcastRoom(room);
+    maybeRunBotAuction(room);
+    cb({ ok: true });
+  });
+
+  socket.on('bid_auction', ({ increment }, cb = () => {}) => {
+    const user = onlineUsers.get(socket.id);
+    const room = user?.roomCode ? rooms.get(user.roomCode) : null;
+    if (!room) return cb({ error: 'Otaq tapılmadı.' });
+
+    const res = performBidAuction(room, socket.id, increment);
+    if (res.error) return cb(res);
+    broadcastRoom(room);
+    maybeRunBotAuction(room);
+    maybeRunBotTurn(room);
+    cb({ ok: true });
+  });
+
+  socket.on('pass_auction', (_, cb = () => {}) => {
+    const user = onlineUsers.get(socket.id);
+    const room = user?.roomCode ? rooms.get(user.roomCode) : null;
+    if (!room) return cb({ error: 'Otaq tapılmadı.' });
+
+    const res = performPassAuction(room, socket.id);
+    if (res.error) return cb(res);
+    broadcastRoom(room);
+    maybeRunBotAuction(room);
+    maybeRunBotTurn(room);
+    cb({ ok: true });
+  });
+
+  socket.on('use_strategy_card', ({ cardId }, cb = () => {}) => {
+    const user = onlineUsers.get(socket.id);
+    const room = user?.roomCode ? rooms.get(user.roomCode) : null;
+    if (!room) return cb({ error: 'Otaq tapılmadı.' });
+
+    const res = performUseStrategyCard(room, socket.id, cardId);
+    if (res.error) return cb(res);
+    broadcastRoom(room);
+    cb({ ok: true });
+  });
+
+  socket.on('issue_share', ({ tileId }, cb = () => {}) => {
+    const user = onlineUsers.get(socket.id);
+    const room = user?.roomCode ? rooms.get(user.roomCode) : null;
+    if (!room) return cb({ error: 'Otaq tapılmadı.' });
+
+    const res = performIssueShare(room, socket.id, Number(tileId));
+    if (res.error) return cb(res);
+    broadcastRoom(room);
+    cb({ ok: true });
+  });
+
+  socket.on('buy_share', ({ shareId }, cb = () => {}) => {
+    const user = onlineUsers.get(socket.id);
+    const room = user?.roomCode ? rooms.get(user.roomCode) : null;
+    if (!room) return cb({ error: 'Otaq tapılmadı.' });
+
+    const res = performBuyShare(room, socket.id, shareId);
+    if (res.error) return cb(res);
+    broadcastRoom(room);
     cb({ ok: true });
   });
 

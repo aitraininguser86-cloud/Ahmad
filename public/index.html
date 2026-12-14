@@ -24,6 +24,44 @@
     </div>
   </div>
 
+  <!-- 🎡 Şans Çarxı Modalı -->
+  <div id="wheelModal" class="modal hidden">
+    <div class="modal-card wheel-modal-card">
+      <div class="modal-badge">🎡 ŞANS ÇARXI (RENTO)</div>
+      <div class="wheel-stage">
+        <div class="wheel-pointer">▼</div>
+        <div id="fortuneWheel" class="fortune-wheel">
+          <div class="wheel-hub">🔥</div>
+        </div>
+      </div>
+      <div id="wheelResultText" class="wheel-result-text">Çarxı fırladıb şansını sına!</div>
+      <div class="modal-actions">
+        <button id="spinWheelBtn" type="button" class="btn btn-primary btn-lg">🎡 Çarxı Fırlat!</button>
+        <button id="closeWheelModalBtn" type="button" class="btn btn-ghost hidden">Davam et</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🔨 Canlı Auksion Modalı -->
+  <div id="auctionModal" class="modal hidden">
+    <div class="modal-card auction-modal-card">
+      <div class="modal-badge">🔨 CANLI AUKSİON</div>
+      <h3 id="auctionTileName">Port Baku</h3>
+      <div class="auction-price-box">
+        <span class="muted">Cari Təklif</span>
+        <div id="auctionCurrentBid" class="auction-bid-val">150 ₼</div>
+        <div id="auctionLeader" class="muted">Hələ təklif yoxdur</div>
+      </div>
+      <div id="auctionActions" class="auction-actions">
+        <button type="button" class="btn btn-success btn-sm" data-bid="20">+20 ₼</button>
+        <button type="button" class="btn btn-primary btn-sm" data-bid="50">+50 ₼</button>
+        <button type="button" class="btn btn-accent btn-sm" data-bid="100">+100 ₼</button>
+        <button id="passAuctionBtn" type="button" class="btn btn-danger btn-sm">❌ Pas</button>
+      </div>
+      <div id="auctionPassedMsg" class="muted mt-12 hidden">Bu auksiondan pas dedin, nəticə gözlənilir...</div>
+    </div>
+  </div>
+
   <!-- Qaydalar (Rules) Modalı -->
   <div id="rulesModal" class="modal hidden">
     <div class="modal-card rules-modal-card">
@@ -262,6 +300,19 @@
               <label class="muted">Parol (istəyə bağlı)</label>
               <input id="roomPasswordInput" type="password" placeholder="Açıq otaq üçün boş qoy" maxlength="20" />
             </div>
+            <div class="opt-field">
+              <label class="muted">🏆 Qalibiyyət rejimi</label>
+              <select id="winTargetSelect" class="trade-select">
+                <option value="0" selected>Klassik (İflasa qədər)</option>
+                <option value="3000">Sürətli (3000 ₼ Kapital)</option>
+                <option value="5000">Orta (5000 ₼ Kapital)</option>
+              </select>
+            </div>
+            <div class="opt-field rento-toggles">
+              <label class="trade-check"><input id="optSpeedDice" type="checkbox" checked /> <span>⚡ Sürət Zəri</span></label>
+              <label class="trade-check"><input id="optStrategyCards" type="checkbox" checked /> <span>🃏 Strategiya Kartları</span></label>
+              <label class="trade-check"><input id="optTeamMode" type="checkbox" /> <span>🤝 Komanda (A vs B)</span></label>
+            </div>
           </div>
           <button id="createRoomBtn" class="btn btn-primary btn-full mt-12">+ Yeni Otaq Yarat</button>
 
@@ -371,10 +422,11 @@
                 <div id="recentEventsList" class="recent-events-list"></div>
               </div>
 
-              <!-- 3D Zərlər -->
+              <!-- 3D Zərlər + Sürət Zəri -->
               <div class="dice-area">
                 <div id="die1" class="die-3d"></div>
                 <div id="die2" class="die-3d"></div>
+                <div id="speedDie" class="speed-die hidden" title="Sürət Zəri">⚡</div>
               </div>
             </div>
           </div>
@@ -386,12 +438,16 @@
           <div id="actionControls" class="action-controls">
             <button id="rollBtn" type="button" class="btn btn-primary btn-lg">🎲 Zər At</button>
             <button id="drawCardBtn" type="button" class="btn btn-accent btn-lg hidden">🎁 Kartı Aç!</button>
+            <button id="openWheelBtn" type="button" class="btn btn-primary btn-lg hidden">🎡 Çarxı Fırlat!</button>
             <button id="useJailFreeBtn" type="button" class="btn btn-success hidden">🎟️ Pulsuz Çıx</button>
             <button id="payJailBtn" type="button" class="btn btn-accent hidden">🔓 Girov Ödə (50 ₼)</button>
             <button id="buyBtn" type="button" class="btn btn-success btn-lg hidden">🏠 Al</button>
+            <button id="startAuctionBtn" type="button" class="btn btn-accent hidden">🔨 Auksion</button>
             <button id="endTurnBtn" type="button" class="btn btn-secondary btn-lg hidden">➡️ Növbəni Bitir</button>
             <button id="openTradeBtn" type="button" class="btn btn-ghost">🤝 Ticarət</button>
           </div>
+          <!-- Strategiya Kartları Zolağı -->
+          <div id="strategyCardsBar" class="strategy-cards-bar hidden"></div>
         </div>
       </div>
 
@@ -403,8 +459,9 @@
         </div>
 
         <div class="panel compact-panel tabs-panel">
-          <div class="tabs-header">
-            <button class="tab-btn active" data-tab="cards">🃏 Kartlarım (<span id="myCardsCount">0</span>)</button>
+          <div class="tabs-header tabs-4">
+            <button class="tab-btn active" data-tab="cards">🃏 Kartlar (<span id="myCardsCount">0</span>)</button>
+            <button class="tab-btn" data-tab="shares">📈 Birja (<span id="sharesCount">0</span>)</button>
             <button class="tab-btn" data-tab="logs">📜 Tarixçə</button>
             <button class="tab-btn" data-tab="chat">💬 Çat</button>
           </div>
@@ -412,6 +469,11 @@
           <!-- Tab 1: Mənim Aldığım Kartlar -->
           <div id="tab-cards" class="tab-content active">
             <div id="myDeedCards" class="deed-cards-grid"></div>
+          </div>
+
+          <!-- Tab 2: Birja / Səhmlər -->
+          <div id="tab-shares" class="tab-content hidden">
+            <div id="sharesMarketList" class="shares-list"></div>
           </div>
 
           <!-- Tab 2: Oyun Tarixçəsi -->

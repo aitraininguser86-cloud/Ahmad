@@ -14,6 +14,8 @@ let inspectedPlayerId = null; // null = öz kartlarım, başqa oyunçunun id-si 
 let lastRenderedDiceKey = '';
 let lastTopLogText = '';
 let lastShownCardId = '';
+let lastWheelSpinId = '';
+let currentWheelDeg = 0;
 
 let audioCtx = null;
 function playSound(kind) {
@@ -436,6 +438,12 @@ function renderMyDeedCards(room) {
       : '⚡ Kommunal';
 
     const canBuildHere = isMine && isMyTurn && !prop.mortgaged && fullSet && prop.houses < 5;
+    const canIssueShareHere =
+      isMine &&
+      isMyTurn &&
+      !prop.mortgaged &&
+      fullSet &&
+      !(room.shares || []).some((s) => s.tileId === tile.id);
     const canMortgageHere =
       isMine && !prop.mortgaged && (isMyTurn || room.pendingDebt?.debtorId === mySocketId);
     const canRedeemHere = isMine && isMyTurn && prop.mortgaged;
@@ -450,6 +458,11 @@ function renderMyDeedCards(room) {
           ${
             canBuildHere
               ? `<button class="deed-build-btn" data-build-tile="${tile.id}">🏗️ ${prop.houses === 4 ? 'Otel' : 'Ev'} tik (${tile.houseCost} ₼)</button>`
+              : ''
+          }
+          ${
+            canIssueShareHere
+              ? `<button class="deed-share-btn" data-share-tile="${tile.id}">📈 Səhm burax (${Math.floor(tile.price * 0.5)} ₼)</button>`
               : ''
           }
           ${
@@ -527,6 +540,55 @@ function renderMyDeedCards(room) {
       });
     });
   });
+
+  container.querySelectorAll('[data-share-tile]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      socket.emit('issue_share', { tileId: Number(btn.dataset.shareTile) }, (res) => {
+        if (res?.error) showToast(res.error);
+      });
+    });
+  });
+}
+
+function renderSharesMarket(room) {
+  const box = el('sharesMarketList');
+  if (!box) return;
+  const shares = room.shares || [];
+  if (el('sharesCount')) el('sharesCount').textContent = shares.length;
+
+  if (shares.length === 0) {
+    box.innerHTML =
+      '<div class="muted" style="text-align:center; padding:18px;">📈 Birjada hələ səhm yoxdur.<br/>Tam rəng dəsti yığan oyunçu səhm buraxa bilər (25% dividend)!</div>';
+    return;
+  }
+
+  box.innerHTML = shares
+    .map((s) => {
+      const canBuy = !s.holderId && s.issuerId !== mySocketId && room.status === 'playing';
+      return `
+        <div class="share-row">
+          <div>
+            <div><span class="card-fan-dot" style="background:${s.tileColor}"></span> <strong>${s.tileName}</strong> (25% dividend)</div>
+            <div class="muted">Buraxan: ${s.issuerName} · ${s.holderId ? `Sahib: ${s.holderName}` : `Qiymət: ${s.price} ₼`}</div>
+          </div>
+          ${
+            canBuy
+              ? `<button class="btn btn-primary btn-sm" data-buy-share="${s.id}">Al (${s.price} ₼)</button>`
+              : `<span class="muted">${s.holderId ? 'Satılıb' : 'Sənin'}</span>`
+          }
+        </div>
+      `;
+    })
+    .join('');
+
+  box.querySelectorAll('[data-buy-share]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      socket.emit('buy_share', { shareId: btn.dataset.buyShare }, (res) => {
+        if (res?.error) showToast(res.error);
+      });
+    });
+  });
 }
 
 function renderLobby(room) {
@@ -583,6 +645,20 @@ function renderGame(room) {
   lastRenderedDiceKey = diceKey;
   renderDiePips(el('die1'), room.lastDice[0], shouldAnimate);
   renderDiePips(el('die2'), room.lastDice[1], shouldAnimate);
+
+  const speedEl = el('speedDie');
+  if (speedEl) {
+    const showSpeed = Boolean(room.options?.speedDice);
+    speedEl.classList.toggle('hidden', !showSpeed);
+    if (showSpeed) {
+      speedEl.textContent = room.lastSpeedDie || '⚡';
+      if (shouldAnimate) {
+        speedEl.classList.remove('rolling');
+        void speedEl.offsetWidth;
+        speedEl.classList.add('rolling');
+      }
+    }
+  }
 
   // Böyük mərkəzi məlumatlandırma xanası (son 4 hadisə)
   const topLog = room.logs[0] || '🎲 Oyun başladı! Zər atmaq üçün düyməyə bas.';
@@ -716,6 +792,79 @@ function renderGame(room) {
     buyBtn.textContent = `🏠 Al: ${t.name} (${t.price} ₼)`;
   }
 
+  if (el('startAuctionBtn')) {
+    el('startAuctionBtn').classList.toggle('hidden', !showBuy);
+  }
+
+  const showWheel = isMyTurn && room.turnPhase === 'wheel';
+  if (el('openWheelBtn')) {
+    el('openWheelBtn').classList.toggle('hidden', !showWheel);
+  }
+  if (showWheel && el('wheelModal')?.classList.contains('hidden')) {
+    el('wheelResultText').textContent = 'Çarxı fırladıb şansını sına!';
+    el('spinWheelBtn').classList.remove('hidden');
+    el('closeWheelModalBtn').classList.add('hidden');
+    el('wheelModal').classList.remove('hidden');
+  }
+
+  if (room.lastWheelSpin && room.lastWheelSpin.id !== lastWheelSpinId) {
+    lastWheelSpinId = room.lastWheelSpin.id;
+    const w = room.lastWheelSpin;
+    const targetSliceDeg = 360 - (w.index * 45 + 22.5);
+    currentWheelDeg += 1080 + ((targetSliceDeg - (currentWheelDeg % 360) + 360) % 360);
+    if (el('fortuneWheel')) {
+      el('fortuneWheel').style.transform = `rotate(${currentWheelDeg}deg)`;
+    }
+    el('spinWheelBtn')?.classList.add('hidden');
+    el('closeWheelModalBtn')?.classList.remove('hidden');
+    el('wheelResultText').textContent = `🎉 ${w.playerNickname}: ${w.label}!`;
+    el('wheelModal')?.classList.remove('hidden');
+    playSound('gift');
+  }
+
+  // Canlı Auksion Modalı
+  const aucModal = el('auctionModal');
+  if (aucModal) {
+    const hasAuction = room.status === 'playing' && room.turnPhase === 'auction' && Boolean(room.auction);
+    aucModal.classList.toggle('hidden', !hasAuction);
+    if (hasAuction) {
+      const a = room.auction;
+      el('auctionTileName').textContent = `${a.tileName} (Dəyəri: ${a.tilePrice} ₼)`;
+      el('auctionCurrentBid').textContent = `${a.currentBid} ₼`;
+      el('auctionLeader').textContent = a.highestBidderName
+        ? `🏆 Lider: ${a.highestBidderName}`
+        : 'İlk təklif gözlənilir...';
+
+      const myPlayer = room.players.find((p) => p.id === mySocketId);
+      const passed = a.passedIds.includes(mySocketId) || myPlayer?.bankrupt;
+      el('auctionActions').classList.toggle('hidden', passed);
+      el('auctionPassedMsg').classList.toggle('hidden', !passed);
+    }
+  }
+
+  // Strategiya Kartları zolağı
+  const stratBar = el('strategyCardsBar');
+  if (stratBar) {
+    const me = room.players.find((p) => p.id === mySocketId);
+    const myCards = me?.strategyCards || [];
+    stratBar.classList.toggle('hidden', myCards.length === 0 || room.status !== 'playing');
+    if (myCards.length > 0) {
+      stratBar.innerHTML = myCards
+        .map(
+          (c) =>
+            `<button type="button" class="strategy-pill" data-strat="${c.id}" title="${c.desc}">${c.name}</button>`
+        )
+        .join('');
+      stratBar.querySelectorAll('[data-strat]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          socket.emit('use_strategy_card', { cardId: btn.dataset.strat }, (res) => {
+            if (res?.error) showToast(res.error);
+          });
+        });
+      });
+    }
+  }
+
   el('endTurnBtn').classList.toggle(
     'hidden',
     !(isMyTurn && (room.turnPhase === 'action' || room.turnPhase === 'done'))
@@ -827,9 +976,10 @@ function renderGame(room) {
             <div>
               <span>${p.token}</span>
               <strong style="color:${p.color}">${p.nickname}</strong>
+              ${room.options?.teamMode ? `<span class="team-badge team-${p.team}">Komanda ${p.team}</span>` : ''}
               ${p.id === mySocketId ? '<span class="muted">(Sən)</span>' : '<span class="muted">👁️</span>'}
-              ${p.inJail ? '🚔' : ''}
-              <div class="muted">${tileName} · ${ownedTiles.length} kart</div>
+              ${p.inJail ? '🚔' : ''}${p.rentShield ? '🛡️' : ''}
+              <div class="muted">${tileName} · ${ownedTiles.length} kart${room.options?.winTarget ? ` · Kapital: ${p.netWorth || p.money} ₼` : ''}</div>
             </div>
             <span class="player-money">${p.money} ₼</span>
           </div>
@@ -850,8 +1000,9 @@ function renderGame(room) {
     });
   });
 
-  // Sağ panel: Mənim Kartlarım
+  // Sağ panel: Mənim Kartlarım & Birja
   renderMyDeedCards(room);
+  renderSharesMarket(room);
 
   // Sağ panel: Tarixçə
   el('gameLogs').innerHTML = room.logs
@@ -1295,7 +1446,15 @@ function attemptJoinRoom(code, password = '', fromInvite = false) {
 el('createRoomBtn').addEventListener('click', () => {
   const maxPlayers = Number(el('maxPlayersSelect')?.value || 4);
   const password = el('roomPasswordInput')?.value.trim() || '';
-  socket.emit('create_room', { maxPlayers, password }, (res) => res?.error && showToast(res.error));
+  const winTarget = Number(el('winTargetSelect')?.value || 0);
+  const speedDice = el('optSpeedDice') ? el('optSpeedDice').checked : true;
+  const strategyCards = el('optStrategyCards') ? el('optStrategyCards').checked : true;
+  const teamMode = el('optTeamMode') ? el('optTeamMode').checked : false;
+  socket.emit(
+    'create_room',
+    { maxPlayers, password, winTarget, speedDice, strategyCards, teamMode },
+    (res) => res?.error && showToast(res.error)
+  );
 });
 
 el('joinRoomBtn').addEventListener('click', () => {
@@ -1409,6 +1568,44 @@ el('payJailBtn').addEventListener('click', () => {
 el('buyBtn').addEventListener('click', () => {
   socket.emit('buy_property', {}, (res) => res?.error && showToast(res.error));
 });
+
+if (el('startAuctionBtn')) {
+  el('startAuctionBtn').addEventListener('click', () => {
+    socket.emit('start_auction', {}, (res) => res?.error && showToast(res.error));
+  });
+}
+
+document.querySelectorAll('[data-bid]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    socket.emit('bid_auction', { increment: Number(btn.dataset.bid) }, (res) => {
+      if (res?.error) showToast(res.error);
+    });
+  });
+});
+
+if (el('passAuctionBtn')) {
+  el('passAuctionBtn').addEventListener('click', () => {
+    socket.emit('pass_auction', {}, (res) => res?.error && showToast(res.error));
+  });
+}
+
+if (el('openWheelBtn')) {
+  el('openWheelBtn').addEventListener('click', () => {
+    el('wheelModal').classList.remove('hidden');
+  });
+}
+
+if (el('spinWheelBtn')) {
+  el('spinWheelBtn').addEventListener('click', () => {
+    socket.emit('spin_wheel', {}, (res) => res?.error && showToast(res.error));
+  });
+}
+
+if (el('closeWheelModalBtn')) {
+  el('closeWheelModalBtn').addEventListener('click', () => {
+    el('wheelModal').classList.add('hidden');
+  });
+}
 
 el('endTurnBtn').addEventListener('click', () => {
   socket.emit('end_turn', {}, (res) => res?.error && showToast(res.error));
