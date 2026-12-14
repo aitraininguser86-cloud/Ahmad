@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0b1120" />
-  <title>Bakı Manapoli — Onlayn</title>
+  <title>Bakı Manapoli 3D — Onlayn</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
@@ -23,14 +23,16 @@
     </div>
   </div>
 
-  <!-- Xana Detal Modalı (Ev tikmək və kirayəyə baxmaq) -->
+  <!-- Real Monopoly Əmlak Kartı Modalı -->
   <div id="tileModal" class="modal hidden">
-    <div class="modal-card tile-detail-card">
-      <div id="tileDetailBar" class="tile-detail-bar"></div>
-      <h3 id="tileDetailName"></h3>
-      <div id="tileDetailBody" class="tile-detail-body"></div>
+    <div class="modal-card deed-modal-card">
+      <div id="tileDetailBar" class="deed-modal-header">
+        <div class="deed-subtitle">MÜLKİYYƏT SƏNƏDİ</div>
+        <h3 id="tileDetailName"></h3>
+      </div>
+      <div id="tileDetailBody" class="deed-modal-body"></div>
       <div class="modal-actions">
-        <button id="buildHouseBtn" class="btn btn-primary hidden">🏗️ Ev tik</button>
+        <button id="buildHouseBtn" class="btn btn-success hidden">🏗️ Ev tik</button>
         <button id="closeTileModalBtn" class="btn btn-ghost">Bağla</button>
       </div>
     </div>
@@ -39,9 +41,9 @@
   <!-- 1. GİRİŞ EKRANI -->
   <section id="loginScreen" class="screen center-screen">
     <div class="hero-card">
-      <div class="logo-badge">🔥 BAKI MANAPOLİ</div>
+      <div class="logo-badge">🔥 BAKI MANAPOLİ 3D</div>
       <h1>Bakı küçələrində imperiyanı qur!</h1>
-      <p class="subtitle">Dostlarını nickname və ya otaq kodu ilə dəvət et, onlayn oyna.</p>
+      <p class="subtitle">Dostlarını nickname və ya otaq kodu ilə dəvət et, 3D lövhədə onlayn oyna.</p>
       <div class="input-group">
         <input id="nicknameInput" type="text" maxlength="18" placeholder="Nickname yaz (məs: Gulehmed)" autocomplete="off" />
         <button id="enterBtn" class="btn btn-primary">Daxil ol</button>
@@ -52,16 +54,15 @@
   <!-- 2. LOBBİ EKRANI -->
   <section id="lobbyScreen" class="screen hidden">
     <header class="top-bar">
-      <div class="brand">🔥 <strong>Bakı Manapoli</strong></div>
+      <div class="brand">🔥 <strong>Bakı Manapoli 3D</strong></div>
       <div class="user-pill">👤 <span id="myNicknameLabel"></span></div>
     </header>
 
     <div class="lobby-grid">
-      <!-- Sol: Otaq yarat / qoşul / cari otaq -->
       <div class="panel">
         <div id="noRoomPanel">
           <h2>Otaq Yarat və ya Qoşul</h2>
-          <button id="createRoomBtn" class="btn btn-primary btn-full">+ Yeni Otaq Yarat</button>
+          <button id="createRoomBtn" class="btn btn-primary btn-full mt-12">+ Yeni Otaq Yarat</button>
 
           <div class="divider"><span>və ya otaq kodu ilə</span></div>
 
@@ -106,7 +107,6 @@
         </div>
       </div>
 
-      <!-- Sağ: Onlayn Oyunçular -->
       <div class="panel">
         <div class="section-title">🟢 Hazırda Onlayn (<span id="onlineCount">0</span>)</div>
         <div id="onlineUsersList" class="online-list"></div>
@@ -115,51 +115,97 @@
   </section>
 
   <!-- 3. OYUN EKRANI -->
-  <section id="gameScreen" class="screen hidden">
+  <section id="gameScreen" class="screen game-screen hidden">
     <header class="top-bar compact">
-      <div class="brand">🔥 <strong>Bakı Manapoli</strong> <span id="gameRoomCode" class="code-chip"></span></div>
+      <div class="brand">
+        🔥 <strong>Bakı Manapoli</strong>
+        <span id="gameRoomCode" class="code-chip"></span>
+      </div>
       <div class="top-right">
         <span id="turnIndicator" class="turn-chip">Növbə...</span>
+        <button id="toggle3DBtn" class="btn btn-ghost btn-sm" title="3D / 2D görünüşü dəyiş">🎥 3D: Açıq</button>
         <button id="exitGameBtn" class="btn btn-danger btn-sm">Çıx</button>
       </div>
     </header>
 
     <div class="game-layout">
-      <!-- 11x11 Monopoly Lövhəsi -->
-      <div class="board-wrapper">
-        <div id="monopolyBoard" class="board">
-          <!-- Mərkəzi idarəetmə paneli -->
-          <div class="board-center">
-            <div class="center-title">BAKI MANAPOLİ</div>
-            <div class="dice-box">
-              <div id="die1" class="die">1</div>
-              <div id="die2" class="die">1</div>
+      <!-- 3D Masaüstü Monopoly Lövhəsi -->
+      <div class="table-stage">
+        <div id="board3DWrapper" class="board-3d-wrapper view-3d">
+          <div id="monopolyBoard" class="board">
+            <!-- Klassik təmiz Monopoly mərkəzi -->
+            <div class="board-center">
+              <div class="deck-row">
+                <div class="card-deck deck-chest">
+                  <div class="deck-icon">🎁</div>
+                  <div class="deck-label">İCMA<br/>SANDIĞI</div>
+                </div>
+                <div class="monopoly-banner">
+                  <div class="banner-sub">AZƏRBAYCAN</div>
+                  <div class="banner-main">BAKI MANAPOLİ</div>
+                </div>
+                <div class="card-deck deck-chance">
+                  <div class="deck-icon">❓</div>
+                  <div class="deck-label">ŞANS</div>
+                </div>
+              </div>
+
+              <!-- Son hadisə zolağı -->
+              <div id="lastEventBanner" class="last-event-banner">
+                🎲 Oyun başladı! Zər atmaq üçün düyməyə bas.
+              </div>
+
+              <!-- 3D Zərlər -->
+              <div class="dice-area">
+                <div id="die1" class="die-3d"></div>
+                <div id="die2" class="die-3d"></div>
+              </div>
+
+              <div id="winnerBanner" class="winner-banner hidden"></div>
+
+              <!-- Əsas idarəetmə düymələri -->
+              <div id="actionControls" class="action-controls">
+                <button id="rollBtn" class="btn btn-primary btn-lg">🎲 Zər At</button>
+                <button id="payJailBtn" class="btn btn-accent hidden">🔓 Girov Ödə (50 ₼)</button>
+                <button id="buyBtn" class="btn btn-success btn-lg hidden">🏠 Al</button>
+                <button id="endTurnBtn" class="btn btn-secondary hidden">➡️ Növbəni Bitir</button>
+              </div>
             </div>
-            <div id="winnerBanner" class="winner-banner hidden"></div>
-            <div id="actionControls" class="action-controls">
-              <button id="rollBtn" class="btn btn-primary">🎲 Zər At</button>
-              <button id="payJailBtn" class="btn btn-accent hidden">🔓 Girov Ödə (50 ₼)</button>
-              <button id="buyBtn" class="btn btn-success hidden">🏠 Al</button>
-              <button id="endTurnBtn" class="btn btn-secondary hidden">➡️ Növbəni Bitir</button>
-            </div>
-            <div id="gameLogs" class="game-logs"></div>
           </div>
         </div>
       </div>
 
-      <!-- Sağ / Aşağı Panel: Oyunçular və Çat -->
+      <!-- Sağ Panel: Oyunçular + Tablar (Mənim Kartlarım / Tarixçə / Çat) -->
       <aside class="side-panel">
         <div class="panel compact-panel">
           <div class="section-title">👥 Oyunçular</div>
           <div id="gamePlayersList" class="game-players"></div>
         </div>
 
-        <div class="panel compact-panel chat-panel">
-          <div class="section-title">💬 Otaq Çatı</div>
-          <div id="chatMessages" class="chat-messages"></div>
-          <div class="input-group">
-            <input id="chatInput" type="text" placeholder="Mesaj yaz..." maxlength="160" />
-            <button id="sendChatBtn" class="btn btn-secondary btn-sm">Göndər</button>
+        <div class="panel compact-panel tabs-panel">
+          <div class="tabs-header">
+            <button class="tab-btn active" data-tab="cards">🃏 Kartlarım (<span id="myCardsCount">0</span>)</button>
+            <button class="tab-btn" data-tab="logs">📜 Tarixçə</button>
+            <button class="tab-btn" data-tab="chat">💬 Çat</button>
+          </div>
+
+          <!-- Tab 1: Mənim Aldığım Kartlar -->
+          <div id="tab-cards" class="tab-content active">
+            <div id="myDeedCards" class="deed-cards-grid"></div>
+          </div>
+
+          <!-- Tab 2: Oyun Tarixçəsi -->
+          <div id="tab-logs" class="tab-content hidden">
+            <div id="gameLogs" class="game-logs"></div>
+          </div>
+
+          <!-- Tab 3: Otaq Çatı -->
+          <div id="tab-chat" class="tab-content hidden">
+            <div id="chatMessages" class="chat-messages"></div>
+            <div class="input-group">
+              <input id="chatInput" type="text" placeholder="Mesaj yaz..." maxlength="160" />
+              <button id="sendChatBtn" class="btn btn-secondary btn-sm">Göndər</button>
+            </div>
           </div>
         </div>
       </aside>

@@ -1,5 +1,6 @@
 :root {
-  --bg: #0b1120;
+  --bg: #0f172a;
+  --table-wood: #1c1411;
   --panel: #111827;
   --panel-2: #1e293b;
   --border: #334155;
@@ -7,10 +8,13 @@
   --muted: #94a3b8;
   --primary: #f59e0b;
   --primary-hover: #d97706;
-  --secondary: #3b82f6;
+  --secondary: #2563eb;
   --success: #10b981;
   --danger: #ef4444;
   --accent: #8b5cf6;
+  --board-felt: #cde6d0;
+  --tile-paper: #f7f3e6;
+  --tile-ink: #111827;
 }
 
 * {
@@ -21,7 +25,7 @@
 }
 
 body {
-  background: radial-gradient(circle at top, #172554 0%, var(--bg) 55%);
+  background: radial-gradient(circle at 50% 25%, #2b1d16 0%, #140e0b 60%, #090707 100%);
   color: var(--text);
   min-height: 100vh;
 }
@@ -41,27 +45,28 @@ body {
   justify-content: center;
 }
 
+/* LOGIN & LOBBY */
 .hero-card {
-  background: rgba(17, 24, 39, 0.92);
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  padding: 32px 24px;
+  background: rgba(17, 24, 39, 0.94);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: 22px;
+  padding: 36px 26px;
   width: 100%;
   max-width: 440px;
   text-align: center;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
 }
 
 .logo-badge {
   display: inline-block;
-  background: rgba(245, 158, 11, 0.16);
-  color: var(--primary);
-  border: 1px solid rgba(245, 158, 11, 0.4);
-  padding: 6px 14px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(220, 38, 38, 0.22));
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  padding: 6px 16px;
   border-radius: 999px;
-  font-weight: 700;
+  font-weight: 800;
   font-size: 0.85rem;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   margin-bottom: 14px;
 }
 
@@ -72,14 +77,14 @@ body {
 
 .subtitle {
   color: var(--muted);
-  font-size: 0.95rem;
+  font-size: 0.94rem;
   margin-bottom: 22px;
 }
 
 .top-bar {
-  max-width: 1280px;
-  margin: 0 auto 14px;
-  background: rgba(17, 24, 39, 0.9);
+  max-width: 1380px;
+  margin: 0 auto 12px;
+  background: rgba(17, 24, 39, 0.92);
   border: 1px solid var(--border);
   border-radius: 14px;
   padding: 10px 16px;
@@ -88,6 +93,7 @@ body {
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
+  backdrop-filter: blur(8px);
 }
 
 .user-pill, .code-chip, .turn-chip {
@@ -95,7 +101,7 @@ body {
   border: 1px solid var(--border);
   padding: 5px 12px;
   border-radius: 999px;
-  font-size: 0.85rem;
+  font-size: 0.84rem;
 }
 
 .code-chip {
@@ -106,14 +112,15 @@ body {
 
 .turn-chip {
   border-color: var(--primary);
-  color: var(--primary);
-  font-weight: 600;
+  color: #fde68a;
+  font-weight: 700;
 }
 
 .top-right {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .lobby-grid {
@@ -125,10 +132,11 @@ body {
 }
 
 .panel {
-  background: rgba(17, 24, 39, 0.92);
+  background: rgba(17, 24, 39, 0.94);
   border: 1px solid var(--border);
   border-radius: 16px;
   padding: 18px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
 }
 
 .compact-panel {
@@ -147,7 +155,7 @@ input {
   border-radius: 10px;
   color: var(--text);
   padding: 10px 12px;
-  font-size: 0.95rem;
+  font-size: 0.94rem;
   outline: none;
   min-width: 0;
 }
@@ -159,33 +167,28 @@ input:focus {
 .btn {
   border: none;
   border-radius: 10px;
-  padding: 10px 16px;
-  font-weight: 600;
-  font-size: 0.9rem;
+  padding: 9px 15px;
+  font-weight: 700;
+  font-size: 0.88rem;
   cursor: pointer;
   color: #fff;
-  transition: transform 0.1s ease, opacity 0.15s ease;
+  transition: transform 0.12s ease, filter 0.15s ease;
   white-space: nowrap;
 }
 
-.btn:active {
-  transform: scale(0.97);
-}
+.btn:hover { filter: brightness(1.08); }
+.btn:active { transform: scale(0.96); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
-.btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.btn-primary { background: var(--primary); color: #111827; }
-.btn-primary:hover { background: var(--primary-hover); }
-.btn-secondary { background: var(--secondary); }
-.btn-success { background: var(--success); }
-.btn-danger { background: var(--danger); }
-.btn-accent { background: var(--accent); }
-.btn-ghost { background: var(--panel-2); border: 1px solid var(--border); }
+.btn-primary { background: linear-gradient(135deg, #f59e0b, #d97706); color: #111827; box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35); }
+.btn-secondary { background: linear-gradient(135deg, #3b82f6, #1d4ed8); }
+.btn-success { background: linear-gradient(135deg, #10b981, #059669); box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35); }
+.btn-danger { background: linear-gradient(135deg, #ef4444, #b91c1c); }
+.btn-accent { background: linear-gradient(135deg, #8b5cf6, #6d28d9); }
+.btn-ghost { background: var(--panel-2); border: 1px solid var(--border); color: #e2e8f0; }
 .btn-full { width: 100%; }
 .btn-sm { padding: 6px 10px; font-size: 0.8rem; }
+.btn-lg { padding: 10px 20px; font-size: 0.95rem; }
 
 .divider {
   text-align: center;
@@ -196,9 +199,7 @@ input:focus {
 .divider::before {
   content: '';
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
+  left: 0; right: 0; top: 50%;
   height: 1px;
   background: var(--border);
 }
@@ -213,16 +214,12 @@ input:focus {
 
 .section-title {
   font-weight: 700;
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   margin-bottom: 10px;
-  color: #e2e8f0;
+  color: #f1f5f9;
 }
 
-.muted {
-  color: var(--muted);
-  font-size: 0.82rem;
-}
-
+.muted { color: var(--muted); font-size: 0.8rem; }
 .mt-12 { margin-top: 12px; }
 
 .room-header {
@@ -234,15 +231,12 @@ input:focus {
   flex-wrap: wrap;
 }
 
-.room-header-btns {
-  display: flex;
-  gap: 6px;
-}
+.room-header-btns { display: flex; gap: 6px; }
 
 .players-list, .online-list, .game-players {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
 }
 
 .player-row, .online-row {
@@ -252,18 +246,25 @@ input:focus {
   background: var(--panel-2);
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 8px 12px;
+  padding: 8px 11px;
   gap: 8px;
 }
 
 .player-row.active-turn {
   border-color: var(--primary);
-  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35);
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.14), var(--panel-2));
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.3);
 }
 
 .player-row.bankrupt {
   opacity: 0.45;
   text-decoration: line-through;
+}
+
+.player-money {
+  font-weight: 800;
+  font-size: 0.95rem;
+  color: #34d399;
 }
 
 .host-controls {
@@ -273,191 +274,460 @@ input:focus {
   margin-top: 14px;
 }
 
-/* GAME LAYOUT */
+/* ==================== 3D GAME LAYOUT ==================== */
 .game-layout {
-  max-width: 1280px;
+  max-width: 1380px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: minmax(320px, 760px) 1fr;
-  gap: 14px;
+  grid-template-columns: minmax(340px, 820px) minmax(300px, 1fr);
+  gap: 16px;
   align-items: start;
 }
 
-.board-wrapper {
+.table-stage {
+  width: 100%;
+  perspective: 1450px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 0 18px;
+}
+
+.board-3d-wrapper {
   width: 100%;
   aspect-ratio: 1 / 1;
+  transform-style: preserve-3d;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  position: relative;
+}
+
+.board-3d-wrapper.view-3d {
+  transform: rotateX(22deg) scale(0.96);
+}
+
+.board-3d-wrapper.view-3d .board {
+  box-shadow:
+    0 12px 0 #5c3a21,
+    0 18px 0 #3a2313,
+    0 34px 55px rgba(0, 0, 0, 0.78);
 }
 
 .board {
   width: 100%;
   height: 100%;
   display: grid;
-  grid-template-columns: repeat(11, 1fr);
-  grid-template-rows: repeat(11, 1fr);
-  background: #0f172a;
-  border: 2px solid var(--primary);
-  border-radius: 14px;
-  overflow: hidden;
+  grid-template-columns: 1.35fr repeat(9, 1fr) 1.35fr;
+  grid-template-rows: 1.35fr repeat(9, 1fr) 1.35fr;
+  background: var(--board-felt);
+  border: 6px solid #784b2a;
+  border-radius: 12px;
+  overflow: visible;
   position: relative;
+  transform-style: preserve-3d;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
 }
 
+/* AUTHENTIC MONOPOLY TILES */
 .tile {
-  border: 1px solid rgba(148, 163, 184, 0.25);
-  background: #1e293b;
+  border: 1px solid #334155;
+  background: var(--tile-paper);
+  color: var(--tile-ink);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   padding: 2px;
   cursor: pointer;
   position: relative;
-  overflow: hidden;
-  transition: background 0.15s;
+  overflow: visible;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .tile:hover {
-  background: #273549;
+  z-index: 10;
+  box-shadow: 0 0 0 2px #f59e0b, 0 6px 14px rgba(0, 0, 0, 0.35);
 }
 
 .tile.corner {
-  background: #172554;
+  background: linear-gradient(135deg, #efe8d5, #e2d7bc);
   align-items: center;
   justify-content: center;
   text-align: center;
+  padding: 4px;
 }
 
 .tile-color {
-  height: 7px;
+  height: 22%;
+  min-height: 9px;
+  max-height: 15px;
   width: 100%;
-  border-radius: 2px;
+  border-bottom: 1px solid #1e293b;
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+
+.tile-icon {
+  font-size: clamp(11px, 1.45vw, 19px);
+  text-align: center;
+  line-height: 1.1;
 }
 
 .tile-name {
-  font-size: clamp(6.5px, 0.85vw, 10px);
-  font-weight: 700;
-  line-height: 1.1;
+  font-size: clamp(6.5px, 0.78vw, 10px);
+  font-weight: 800;
+  line-height: 1.08;
   text-align: center;
-  word-break: break-word;
+  color: #0f172a;
   padding: 1px;
+  word-break: break-word;
 }
 
 .tile-price {
-  font-size: clamp(6px, 0.78vw, 9.5px);
-  color: #cbd5e1;
+  font-size: clamp(6px, 0.72vw, 9.5px);
+  font-weight: 700;
+  color: #334155;
   text-align: center;
+  padding-bottom: 1px;
 }
 
-.tile-owner-dot {
+/* Ownership colored rim at bottom of tile */
+.tile-owner-bar {
   position: absolute;
-  top: 2px;
-  right: 2px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  border: 1px solid #fff;
+  inset: 0;
+  pointer-events: none;
+  border: 3px solid transparent;
 }
 
+/* 3D Raised Houses & Hotels */
 .tile-houses {
-  font-size: clamp(6px, 0.7vw, 9px);
-  text-align: center;
+  font-size: clamp(6px, 0.72vw, 10px);
   line-height: 1;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45));
 }
 
+/* 3D Standing Player Pawns */
 .tile-tokens {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
-  gap: 1px;
-  font-size: clamp(9px, 1.25vw, 15px);
-  line-height: 1;
+  gap: 2px;
+  pointer-events: none;
+  z-index: 6;
 }
 
-/* Center area of 11x11 board */
+.pawn-3d {
+  width: clamp(16px, 2vw, 26px);
+  height: clamp(16px, 2vw, 26px);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(10px, 1.25vw, 16px);
+  border: 2px solid #fff;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.55), inset 0 -2px 3px rgba(0, 0, 0, 0.3);
+  transform: translateY(-2px);
+  transition: transform 0.25s ease;
+}
+
+.pawn-3d.active-pawn {
+  animation: pawnBounce 1.1s infinite ease-in-out;
+  box-shadow: 0 0 10px #fbbf24, 0 5px 8px rgba(0, 0, 0, 0.6);
+}
+
+@keyframes pawnBounce {
+  0%, 100% { transform: translateY(-2px) scale(1); }
+  50% { transform: translateY(-7px) scale(1.12); }
+}
+
+/* ==================== CLASSIC MONOPOLY CENTER ==================== */
 .board-center {
   grid-column: 2 / 11;
   grid-row: 2 / 11;
-  background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
+  background: radial-gradient(circle at center, #d9eedb 0%, #b9dcbe 100%);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding: 14px;
-  gap: 8px;
-  overflow: hidden;
+  padding: clamp(10px, 2vw, 22px);
+  gap: 10px;
+  position: relative;
+  border: 2px solid #1e293b;
 }
 
-.center-title {
-  font-weight: 900;
-  letter-spacing: 0.14em;
-  color: var(--primary);
-  font-size: clamp(12px, 1.8vw, 22px);
-}
-
-.dice-box {
-  display: flex;
-  gap: 12px;
-}
-
-.die {
-  width: clamp(36px, 4.5vw, 52px);
-  height: clamp(36px, 4.5vw, 52px);
-  background: #f8fafc;
-  color: #0f172a;
-  border-radius: 10px;
+.deck-row {
+  width: 100%;
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.card-deck {
+  width: clamp(56px, 8vw, 96px);
+  height: clamp(42px, 5.5vw, 66px);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
-  font-size: clamp(18px, 2.2vw, 26px);
+  text-align: center;
   font-weight: 800;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+  font-size: clamp(7px, 0.78vw, 10px);
+  border: 2px solid #fff;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.25), 0 6px 12px rgba(0, 0, 0, 0.2);
+  user-select: none;
+}
+
+.deck-chest {
+  background: linear-gradient(135deg, #38bdf8, #0284c7);
+  color: #fff;
+  transform: rotate(-8deg);
+}
+
+.deck-chance {
+  background: linear-gradient(135deg, #fb923c, #ea580c);
+  color: #fff;
+  transform: rotate(8deg);
+}
+
+.deck-icon { font-size: clamp(12px, 1.4vw, 18px); }
+
+.monopoly-banner {
+  background: linear-gradient(135deg, #dc2626, #991b1b);
+  border: 3px solid #fef3c7;
+  border-radius: 10px;
+  padding: clamp(6px, 1vw, 12px) clamp(12px, 2vw, 24px);
+  text-align: center;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  transform: rotate(-2deg);
+}
+
+.banner-sub {
+  font-size: clamp(7px, 0.75vw, 10px);
+  letter-spacing: 0.2em;
+  color: #fde68a;
+  font-weight: 700;
+}
+
+.banner-main {
+  font-size: clamp(12px, 1.8vw, 24px);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #fff;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
+}
+
+.last-event-banner {
+  width: 100%;
+  max-width: 92%;
+  background: rgba(15, 23, 42, 0.88);
+  color: #f8fafc;
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: clamp(10px, 1vw, 13px);
+  font-weight: 600;
+  text-align: center;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+}
+
+/* REAL 3D PIP DICE */
+.dice-area {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: center;
+}
+
+.die-3d {
+  width: clamp(44px, 5.2vw, 60px);
+  height: clamp(44px, 5.2vw, 60px);
+  background: linear-gradient(145deg, #ffffff, #e2e8f0);
+  border: 2px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 7px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  place-items: center;
+  box-shadow:
+    0 5px 0 #94a3b8,
+    0 10px 18px rgba(0, 0, 0, 0.35),
+    inset 0 2px 4px #fff;
+}
+
+.die-3d.rolling {
+  animation: diceTumble 0.45s ease-in-out;
+}
+
+@keyframes diceTumble {
+  0% { transform: rotate(0deg) scale(1); }
+  35% { transform: rotate(180deg) scale(1.18) translateY(-10px); }
+  70% { transform: rotate(320deg) scale(0.95); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+
+.pip {
+  width: clamp(6px, 0.78vw, 9px);
+  height: clamp(6px, 0.78vw, 9px);
+  background: #0f172a;
+  border-radius: 50%;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6);
 }
 
 .action-controls {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .winner-banner {
-  background: rgba(16, 185, 129, 0.2);
-  border: 1px solid var(--success);
-  color: #6ee7b7;
-  padding: 8px 14px;
+  background: #065f46;
+  border: 2px solid #34d399;
+  color: #ecfdf5;
+  padding: 8px 16px;
   border-radius: 10px;
-  font-weight: 700;
+  font-weight: 800;
   text-align: center;
 }
 
-.game-logs {
-  width: 100%;
-  flex: 1;
-  min-height: 70px;
-  max-height: 220px;
-  overflow-y: auto;
-  background: rgba(11, 17, 32, 0.72);
-  border: 1px solid rgba(148, 163, 184, 0.2);
-  border-radius: 10px;
-  padding: 8px;
-  font-size: clamp(10px, 1vw, 12.5px);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.log-item {
-  color: #cbd5e1;
-  line-height: 1.3;
-}
-
+/* ==================== RIGHT SIDE PANEL & DEED CARDS ==================== */
 .side-panel {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
+.tabs-header {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.tab-btn {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 9px;
+  padding: 8px 6px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.tab-btn.active {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: var(--primary);
+  color: #fde68a;
+}
+
+/* Miniature Real Monopoly Title Deed Cards */
+.deed-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  gap: 10px;
+  max-height: 440px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.deed-card {
+  background: #faf6eb;
+  color: #0f172a;
+  border: 2px solid #cbd5e1;
+  border-radius: 10px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+  transition: transform 0.15s ease;
+  cursor: pointer;
+}
+
+.deed-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--primary);
+}
+
+.deed-card-head {
+  padding: 7px 8px;
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.82rem;
+  text-align: center;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+  border-bottom: 2px solid #1e293b;
+}
+
+.deed-card-body {
+  padding: 8px;
+  font-size: 0.76rem;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.deed-row {
+  display: flex;
+  justify-content: space-between;
+  color: #334155;
+}
+
+.deed-row strong { color: #0f172a; }
+
+.deed-build-btn {
+  margin-top: 6px;
+  width: 100%;
+  padding: 5px 6px;
+  font-size: 0.74rem;
+  border-radius: 7px;
+  border: none;
+  background: #10b981;
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.deed-build-btn:hover { background: #059669; }
+
+.empty-cards {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 26px 12px;
+  color: var(--muted);
+  font-size: 0.88rem;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+}
+
+.game-logs {
+  max-height: 400px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.83rem;
+}
+
+.log-item {
+  background: var(--panel-2);
+  border-left: 3px solid var(--primary);
+  padding: 6px 9px;
+  border-radius: 6px;
+  color: #e2e8f0;
+  line-height: 1.35;
+}
+
 .chat-messages {
-  height: 200px;
+  height: 320px;
   overflow-y: auto;
   background: rgba(11, 17, 32, 0.65);
   border: 1px solid var(--border);
@@ -470,20 +740,19 @@ input:focus {
   font-size: 0.85rem;
 }
 
-.chat-msg strong {
-  color: var(--primary);
-}
+.chat-msg strong { color: var(--primary); }
 
-/* Modals & Toast */
+/* MODALS & TOAST */
 .modal {
   position: fixed;
   inset: 0;
-  background: rgba(2, 6, 23, 0.75);
+  background: rgba(2, 6, 23, 0.78);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 50;
   padding: 16px;
+  backdrop-filter: blur(4px);
 }
 
 .modal-card {
@@ -496,6 +765,42 @@ input:focus {
   text-align: center;
 }
 
+.deed-modal-card {
+  background: #faf6eb;
+  color: #0f172a;
+  padding: 0;
+  overflow: hidden;
+  border: 3px solid #1e293b;
+}
+
+.deed-modal-header {
+  padding: 14px 16px;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  border-bottom: 2px solid #1e293b;
+}
+
+.deed-subtitle {
+  font-size: 0.7rem;
+  letter-spacing: 0.16em;
+  opacity: 0.9;
+  margin-bottom: 4px;
+}
+
+.deed-modal-body {
+  padding: 14px 18px;
+  text-align: left;
+  font-size: 0.88rem;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #1e293b;
+}
+
+.deed-modal-card .modal-actions {
+  padding: 0 16px 16px;
+}
+
 .modal-badge {
   color: var(--primary);
   font-weight: 700;
@@ -506,23 +811,7 @@ input:focus {
   display: flex;
   justify-content: center;
   gap: 10px;
-  margin-top: 16px;
-}
-
-.tile-detail-bar {
-  height: 10px;
-  border-radius: 6px;
-  margin-bottom: 10px;
-}
-
-.tile-detail-body {
-  text-align: left;
-  margin-top: 10px;
-  font-size: 0.9rem;
-  color: #cbd5e1;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  margin-top: 14px;
 }
 
 .toast {
@@ -537,22 +826,19 @@ input:focus {
   border-radius: 999px;
   font-size: 0.88rem;
   z-index: 60;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
 }
 
-@media (max-width: 900px) {
-  .lobby-grid {
+@media (max-width: 980px) {
+  .lobby-grid, .game-layout {
     grid-template-columns: 1fr;
   }
-  .game-layout {
-    grid-template-columns: 1fr;
+  .board-3d-wrapper.view-3d {
+    transform: rotateX(14deg) scale(0.98);
   }
   .board-center {
-    padding: 6px;
-    gap: 4px;
+    padding: 8px;
+    gap: 6px;
   }
-  .btn {
-    padding: 8px 10px;
-    font-size: 0.8rem;
-  }
+  .btn { padding: 7px 10px; font-size: 0.8rem; }
 }
